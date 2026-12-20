@@ -111,6 +111,10 @@
 		<TrimmerRootAssembly Include="Dock.Settings" />
 	</ItemGroup>
   <ItemGroup>
+    <!-- MCP server version (serverInfo.version), from mcp-version.txt at the repo root -->
+    <AssemblyMetadata Include="McpServerVersion" Value="$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\mcp-version.txt').Trim())" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.1" />
     <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.1" />

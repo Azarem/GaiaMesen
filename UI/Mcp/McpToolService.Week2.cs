@@ -341,16 +341,12 @@ namespace Mesen.Mcp
 		}
 
 		/// <summary>
-		/// Default results folder: per-user local app data (never a cloud-synced Documents folder, which made result files
-		/// disappear under OneDrive redirection).
+		/// Default results folder: &lt;instance folder&gt;/results, private to this host (never a cloud-synced Documents
+		/// folder, which made result files disappear under OneDrive redirection). --mcp-results-dir overrides it.
 		/// </summary>
 		private static string DefaultResultsDir()
 		{
-			string baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-			if(string.IsNullOrWhiteSpace(baseDir)) {
-				baseDir = Path.GetTempPath();
-			}
-			return Path.Combine(baseDir, "Mesen2Mcp", "results");
+			return McpInstance.DefaultResultsDir;
 		}
 
 		private static bool LooksCloudSynced(string path)

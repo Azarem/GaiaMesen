@@ -599,6 +599,7 @@ namespace Mesen.Mcp
 			node["hostPath"] = Environment.ProcessPath;
 			node["baseDirectory"] = AppContext.BaseDirectory;
 			node["homeFolder"] = ConfigManager.HomeFolder;
+			node["instance"] = McpInstance.Describe();
 			node["flags"] = new JsonObject() {
 				["video"] = !_options.NoVideo,
 				["audio"] = !_options.NoAudio,
@@ -697,8 +698,7 @@ namespace Mesen.Mcp
 
 		private string ResolveStateSlot(string romPath, int slot)
 		{
-			string romBase = Path.GetFileNameWithoutExtension(romPath);
-			return Path.Combine(ConfigManager.HomeFolder, "SaveStates", $"{romBase}_{slot}.mss");
+			return McpInstance.ResolveStateSlot(romPath, slot);
 		}
 
 		private void Listener_OnNotification(NotificationEventArgs e)

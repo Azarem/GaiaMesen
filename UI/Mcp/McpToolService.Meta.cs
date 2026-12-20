@@ -242,7 +242,7 @@ namespace Mesen.Mcp
 				rows.Add((JsonNode)new JsonObject() { ["feature"] = feature, ["pass"] = pass, ["detail"] = detail });
 			}
 
-			string tempState = Path.Combine(Path.GetTempPath(), $"mcp_selftest_{Guid.NewGuid():N}.mss");
+			string tempState = Path.Combine(McpInstance.TempDir, $"mcp_selftest_{Guid.NewGuid():N}.mss");
 			List<InteropBreakpoint> savedBreakpoints = new List<InteropBreakpoint>(_interopBps);
 			EmuApi.SaveStateFile(tempState);
 			long startFrame = GetFrameCount(cpu);

@@ -49,7 +49,7 @@ namespace Mesen.Mcp
 
 			EnsurePaused(2000);
 			long frameBefore = GetFrameCount(cpu);
-			string safety = Path.Combine(Path.GetTempPath(), $"mcp_rewind_{Guid.NewGuid():N}.mss");
+			string safety = Path.Combine(McpInstance.TempDir, $"mcp_rewind_{Guid.NewGuid():N}.mss");
 			EmuApi.SaveStateFile(safety);
 
 			try {

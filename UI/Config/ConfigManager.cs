@@ -187,25 +187,43 @@ namespace Mesen.Config
 			_homeFolder = null;
 		}
 
+		/// <summary>
+		/// The home folder the desktop UI uses (portable folder, documents folder or legacy Mesen2 folder),
+		/// resolved without creating anything on disk.
+		/// </summary>
+		public static string ResolveDefaultHomeFolder()
+		{
+			string portableFolder = DefaultPortableFolder;
+
+			string portableConfig = Path.Combine(portableFolder, "settings.json");
+			if(File.Exists(portableConfig)) {
+				return portableFolder;
+			} else {
+				string documentsFolder = DefaultDocumentsFolder;
+				if(MesenLegacyDocumentsFolder == null || File.Exists(Path.Combine(documentsFolder, "settings.json"))) {
+					return documentsFolder;
+				} else {
+					return MesenLegacyDocumentsFolder;
+				}
+			}
+		}
+
+		/// <summary>
+		/// Redirects the home folder (settings, saves, save states, debugger files...) to another folder.
+		/// Used by the MCP server so that each host runs in its own instance folder.
+		/// </summary>
+		internal static void SetHomeFolderOverride(string homeFolder)
+		{
+			Directory.CreateDirectory(homeFolder);
+			_homeFolder = homeFolder;
+		}
+
 		public static string HomeFolder
 		{
 			get
 			{
 				if(_homeFolder == null) {
-					string portableFolder = DefaultPortableFolder;
-
-					string portableConfig = Path.Combine(portableFolder, "settings.json");
-					if(File.Exists(portableConfig)) {
-						_homeFolder = portableFolder;
-					} else {
-						string documentsFolder = DefaultDocumentsFolder;
-						if(MesenLegacyDocumentsFolder == null || File.Exists(Path.Combine(documentsFolder, "settings.json"))) {
-							_homeFolder = documentsFolder;
-						} else {
-							_homeFolder = MesenLegacyDocumentsFolder;
-						}
-					}
-
+					_homeFolder = ResolveDefaultHomeFolder();
 					Directory.CreateDirectory(_homeFolder);
 				}
 

@@ -34,6 +34,13 @@ namespace Mesen.Mcp
 
 		private static string ReadServerVersion()
 		{
+			//Embedded in Mesen.dll from mcp-version.txt, so "Mesen --mcp-server" and MesenMcpHost report the same version.
+			string? embedded = typeof(McpToolService).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+				.OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "McpServerVersion")?.Value;
+			if(!string.IsNullOrWhiteSpace(embedded)) {
+				return embedded.Trim();
+			}
+
 			string? version = System.Reflection.Assembly.GetEntryAssembly()?.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
 				.OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion;
 			if(string.IsNullOrEmpty(version)) {

@@ -25,12 +25,19 @@ namespace Mesen.Mcp
 		public string? ResultsDir { get; set; }
 		/// <summary>Extra folders with Lua kit modules and recipes (--mcp-lib-dir, repeatable or ';'-separated). Searched after the server's own lib folder.</summary>
 		public List<string> LibDirs { get; } = new List<string>();
+		/// <summary>This host's instance folder (--mcp-instance-dir). Null = a unique folder is created automatically.</summary>
+		public string? InstanceDir { get; set; }
 	}
 
 	public static class McpServerRunner
 	{
 		public static int Run(string[] args)
 		{
+			// The tool service builds its JSON with JsonNode and reflection-based serialization. Mesen.exe ships with
+			// reflection-based System.Text.Json turned off (UI.csproj), so turn it back on for this process when the
+			// server is started as "Mesen --mcp-server" (MesenMcpHost does not have the setting).
+			AppContext.SetSwitch("System.Text.Json.JsonSerializer.IsReflectionEnabledByDefault", true);
+
 			// Must run before any native code loads: native std::cout output would otherwise
 			// be interleaved with JSON-RPC frames and break the MCP client connection.
 			Stream protocolOut = McpStdoutGuard.ProtectProtocolStream();
@@ -38,14 +45,24 @@ namespace Mesen.Mcp
 			McpRuntimeOptions options = ParseOptions(args);
 			McpDebugLog.Info($"MCP host starting. args='{string.Join(" ", args)}'");
 
+			// Each host gets its own instance folder, which becomes Mesen's home folder for this process:
+			// hosts never share settings, saves, states, temp files or the native core, and never write
+			// to the user's own Mesen home folder.
+			try {
+				McpInstance.Init(options.InstanceDir);
+			} catch(Exception ex) {
+				McpDebugLog.Always($"Could not set up the MCP instance folder: {ex.Message}");
+				return 3;
+			}
+
 			EnsureNativeResolver();
 			McpDebugLog.Info("Native resolver configured.");
 
 			try {
-				// A release zip has never been run through the Mesen UI, so the native core
-				// (MesenCore) is not on disk yet: unpack it from the embedded Dependencies.zip.
-				DependencyHelper.ExtractNativeDependencies(ConfigManager.HomeFolder);
-				McpDebugLog.Info($"Native dependencies are in '{ConfigManager.HomeFolder}'.");
+				// Unpack the embedded Dependencies.zip: data files (NES game DB, Satellaview) into the instance
+				// folder, native libraries into a shared read-only cache (never into the user's home folder).
+				McpInstance.ExtractDependencies();
+				McpDebugLog.Info($"Dependencies are ready for '{ConfigManager.HomeFolder}'.");
 			} catch(Exception ex) {
 				McpDebugLog.Error("Could not extract the native dependencies.", ex);
 			}
@@ -53,6 +70,7 @@ namespace Mesen.Mcp
 			try {
 				ConfigManager.DisableSaveSettings = true;
 				ConfigManager.LoadConfig();
+				McpInstance.IsolateConfig(ConfigManager.Config);
 				McpDebugLog.Info("Config loaded.");
 			} catch {
 				// Keep defaults when config cannot be loaded.
@@ -101,6 +119,7 @@ namespace Mesen.Mcp
 				try { EmuApi.Stop(); } catch { }
 				try { EmuApi.Release(); } catch { }
 				try { transport?.Dispose(); } catch { }
+				McpInstance.Shutdown(options.ResultsDir ?? McpInstance.DefaultResultsDir);
 			}
 		}
 
@@ -150,14 +169,10 @@ namespace Mesen.Mcp
 				libraryName += ".dylib";
 			}
 
-			//Next to the host first (the core built with it; McpHost.csproj copies it there), then the Mesen home
-			//folder (where Dependencies.zip is unpacked). The home folder may hold a core from another Mesen version.
-			string localPath = Path.Combine(AppContext.BaseDirectory, libraryName);
-			if(File.Exists(localPath)) {
-				return NativeLibrary.Load(localPath);
-			}
-			string homePath = Path.Combine(ConfigManager.HomeFolder, libraryName);
-			return NativeLibrary.Load(homePath);
+			//Next to the host first (the core built with it), then the native cache filled from Dependencies.zip,
+			//then the instance folder. Never the user's Mesen home folder, which may hold another version of the core.
+			string? path = McpInstance.ResolveNativeLibrary(libraryName);
+			return NativeLibrary.Load(path ?? Path.Combine(AppContext.BaseDirectory, libraryName));
 		}
 
 		private static McpRuntimeOptions ParseOptions(string[] args)
@@ -180,6 +195,9 @@ namespace Mesen.Mcp
 					options.SaveStatePath = ResolvePath(normalized.Substring("mcp-savestatepath=".Length));
 				} else if(normalized.StartsWith("mcp-results-dir=", StringComparison.OrdinalIgnoreCase)) {
 					options.ResultsDir = ResolvePath(normalized.Substring("mcp-results-dir=".Length));
+				} else if(normalized.StartsWith("mcp-instance-dir=", StringComparison.OrdinalIgnoreCase)) {
+					string dir = normalized.Substring("mcp-instance-dir=".Length).Trim().Trim('"');
+					options.InstanceDir = string.IsNullOrWhiteSpace(dir) ? null : ResolvePath(dir);
 				} else if(normalized.StartsWith("mcp-lib-dir=", StringComparison.OrdinalIgnoreCase)) {
 					foreach(string part in normalized.Substring("mcp-lib-dir=".Length).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) {
 						options.LibDirs.Add(ResolvePath(part.Trim('"')));

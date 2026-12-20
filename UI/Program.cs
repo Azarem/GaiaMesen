@@ -40,7 +40,8 @@ namespace Mesen
 		public static int Main(string[] args)
 		{
 			if(CommandLineHelper.IsMcpServer(args)) {
-				//MCP server mode (headless): loads the native core itself and never starts the desktop UI.
+				//MCP server mode (headless): runs in its own instance folder, loads the native core itself
+				//and never touches the desktop home folder.
 				return Mcp.McpServerRunner.Run(args);
 			}
 

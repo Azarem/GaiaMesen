@@ -272,7 +272,7 @@ namespace Mesen.Mcp
 
 			SnesConfig config = ConfigManager.Config.Snes;
 			bool h1 = config.HideBgLayer1, h2 = config.HideBgLayer2, h3 = config.HideBgLayer3, h4 = config.HideBgLayer4, hs = config.HideSprites;
-			string tempState = Path.Combine(Path.GetTempPath(), $"mcp_layers_{Guid.NewGuid():N}.mss");
+			string tempState = Path.Combine(McpInstance.TempDir, $"mcp_layers_{Guid.NewGuid():N}.mss");
 			EmuApi.SaveStateFile(tempState);
 			try {
 				config.HideBgLayer1 = !show.Contains("bg1");

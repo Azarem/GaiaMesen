@@ -520,9 +520,9 @@ namespace Mesen.Mcp
 		private string SlotStateFolder
 		{
 			get {
-				string dir = Path.Combine(ResultsDir, "slots");
-				Directory.CreateDirectory(dir);
-				return dir;
+				//Per-host instance folder, not the (possibly shared) results folder: two hosts using the same
+				//--mcp-results-dir must never overwrite each other's slot states.
+				return McpInstance.SlotDir;
 			}
 		}
 
