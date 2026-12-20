@@ -1,0 +1,125 @@
+name: Build MCP server
+
+# Builds and smoke-tests the optional headless MCP server (McpHost, a framework-dependent .NET 10 app)
+# next to the regular Mesen build (build.yml, unchanged). Nothing is published from here.
+#
+# The only native code is the C++ emulation core (MesenCore). It is compiled here and copied next to
+# the managed host, so the output needs nothing but the .NET 10 runtime (plus SDL2 on Linux and macOS).
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  build:
+    name: MCP ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { rid: win-x64,     os: windows-2025-vs2026, lib: MesenCore.dll }
+          - { rid: linux-x64,   os: ubuntu-22.04,        lib: MesenCore.so }
+          - { rid: linux-arm64, os: ubuntu-22.04-arm,    lib: MesenCore.so }
+          - { rid: osx-x64,     os: macos-15-intel,      lib: MesenCore.dylib }
+          - { rid: osx-arm64,   os: macos-15,            lib: MesenCore.dylib }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.x
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: 3.x
+
+      - name: Check mcp-version.txt
+        run: |
+          version=$(tr -d '[:space:]' < mcp-version.txt)
+          echo "mcp-version.txt = $version"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=mcp-version.txt::mcp-version.txt must look like 1.2.3 (got '$version')"
+            exit 1
+          fi
+
+      - name: Setup MSBuild (Windows)
+        if: runner.os == 'Windows'
+        uses: microsoft/setup-msbuild@v2
+        with:
+          msbuild-architecture: x64
+
+      - name: Build native core (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: msbuild Mesen.sln -nologo -m -p:Configuration=Release -p:Platform=x64 -t:InteropDLL
+
+      - name: Build native core (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qy
+          sudo apt-get install -qy clang libsdl2-dev
+          make core -j$(nproc) LTO=true STATICLINK=true SYSTEM_LIBEVDEV=false
+          mkdir -p bin/${{ matrix.rid }}/Release
+          cp InteropDLL/obj.${{ matrix.rid }}/${{ matrix.lib }} bin/${{ matrix.rid }}/Release/
+
+      - name: Build native core (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install sdl2
+          make core -j$(sysctl -n hw.logicalcpu)
+          mkdir -p bin/${{ matrix.rid }}/Release
+          cp InteropDLL/obj.${{ matrix.rid }}/${{ matrix.lib }} bin/${{ matrix.rid }}/Release/
+
+      - name: Check native core
+        run: |
+          core="bin/${{ matrix.rid }}/Release/${{ matrix.lib }}"
+          if [ ! -s "$core" ]; then
+            echo "::error::native core $core was not produced"
+            exit 1
+          fi
+          ls -l "$core"
+
+      # The UI project zips the Skia/HarfBuzz native libraries into Dependencies.zip (embedded into
+      # Mesen.dll); they only land in bin/<rid>/Release after a first build, so the build runs twice.
+      - name: Build MCP host
+        run: |
+          args="-c Release -r ${{ matrix.rid }} --self-contained false -p:OptimizeUi=true -p:SolutionDir=$GITHUB_WORKSPACE/"
+          dotnet build McpHost/McpHost.csproj $args || echo "::warning::first build pass failed; the publish below decides"
+          dotnet publish McpHost/McpHost.csproj $args -o dist/gaiamesen-mcp
+          cp bin/${{ matrix.rid }}/Release/${{ matrix.lib }} dist/gaiamesen-mcp/
+
+      - name: Verify output
+        run: python tools/verify_release.py dist/gaiamesen-mcp ${{ matrix.rid }} --deps-zip bin/${{ matrix.rid }}/Release/Dependencies.zip
+
+      - name: Smoke test
+        run: python tools/mcp_smoke_test.py dotnet dist/gaiamesen-mcp/MesenMcpHost.dll
+
+      - name: Package
+        run: |
+          cd dist
+          python -m zipfile -c ../gaiamesen-mcp-${{ matrix.rid }}.zip gaiamesen-mcp
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gaiamesen-mcp-${{ matrix.rid }}
+          path: gaiamesen-mcp-${{ matrix.rid }}.zip
+          if-no-files-found: error

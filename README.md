@@ -29,6 +29,17 @@ The latest stable version is available from the [releases page on GitHub](https:
 
 See [COMPILING.md](COMPILING.md)
 
+## GaiaMesen: MCP server
+
+GaiaMesen adds an optional, headless [Model Context Protocol](https://modelcontextprotocol.io) server (about 80 tools for loading ROMs, stepping, memory, breakpoints, traces, screenshots, input and Lua scripting) for AI-driven reverse engineering. The desktop UI is unchanged; the server only runs when started explicitly:
+
+* `dotnet McpHost/bin/Release/net10.0/MesenMcpHost.dll [flags]` (preferred), or
+* `Mesen --mcp-server [flags]`.
+
+Every server process gets its own instance folder, so several agents can run servers on one machine at the same time without sharing settings, saves, save states or temp files, and without touching the desktop's home folder. The folder is unique per process by default; set it with `--mcp-instance-dir=<dir>`. `--mcp-results-dir=<dir>` and `--mcp-lib-dir=<dir>` keep working and win when given.
+
+Build: compile the native core (`msbuild Mesen.sln -m -p:Configuration=Release -p:Platform=x64 -t:InteropDLL`), then `dotnet build McpHost/McpHost.csproj -c Release`. Docs: [MCP_README.md](MCP_README.md) (setup, flags, isolation, full tool reference), [MCP_MIGRATION.md](MCP_MIGRATION.md) (porting notes) and [MCP_TOOLS_CONTRACT.md](MCP_TOOLS_CONTRACT.md). Tests live in `tools/` (`mcp_smoke_test.py`, `mcp_isolation_test.py` and the ROM tests).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md)
