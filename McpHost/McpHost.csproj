@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MesenMcpHost</AssemblyName>
+    <RootNamespace>MesenMcpHost</RootNamespace>
+    <!-- Always build to bin/<Configuration>/net10.0/ (even when a RuntimeIdentifier is passed), so the path registered in mcp.json is the current build. -->
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <!-- One place for the version: the mcp-version.txt file at the repo root (not named VERSION: on case-insensitive file systems the C++ standard header <version> would resolve to it). Bump it to publish a release. -->
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\mcp-version.txt').Trim())</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="..\tools\lua\lib\**\*.lua" Link="lua\lib\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Ship the native core that was built from this tree next to the host, so the host never picks up
+       a MesenCore from some other (older) Mesen install in the user's home folder. -->
+  <PropertyGroup>
+    <McpCoreRid>$(RuntimeIdentifier)</McpCoreRid>
+    <McpCoreRid Condition="'$(McpCoreRid)'=='' And $([MSBuild]::IsOSPlatform('Windows'))">win-x64</McpCoreRid>
+    <McpCoreRid Condition="'$(McpCoreRid)'=='' And $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</McpCoreRid>
+    <McpCoreRid Condition="'$(McpCoreRid)'=='' And $([MSBuild]::IsOSPlatform('OSX'))">osx-arm64</McpCoreRid>
+    <McpCoreDir>$(MSBuildThisFileDirectory)..\bin\$(McpCoreRid)\$(Configuration)\</McpCoreDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(McpCoreDir)MesenCore.dll" Condition="Exists('$(McpCoreDir)MesenCore.dll')" Link="MesenCore.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(McpCoreDir)MesenCore.so" Condition="Exists('$(McpCoreDir)MesenCore.so')" Link="MesenCore.so" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(McpCoreDir)MesenCore.dylib" Condition="Exists('$(McpCoreDir)MesenCore.dylib')" Link="MesenCore.dylib" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\UI\UI.csproj" />
+  </ItemGroup>
+</Project>

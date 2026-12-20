@@ -16,6 +16,7 @@
 #include "Core/Debugger/CallstackManager.h"
 #include "Core/Debugger/LabelManager.h"
 #include "Core/Debugger/ScriptManager.h"
+#include "Core/Debugger/ScriptingContext.h"
 #include "Core/Debugger/Profiler.h"
 #include "Core/Debugger/IAssembler.h"
 #include "Core/Debugger/BaseEventManager.h"
@@ -468,6 +469,11 @@ extern "C"
 	{
 		string log = WithTool(string, GetScriptManager(), GetScriptLog(scriptId));
 		StringUtilities::CopyToBuffer(log, outScriptLog, maxLength);
+	}
+
+	DllExport void __stdcall SetScriptLogRowSplitting(bool enabled)
+	{
+		ScriptingContext::SetSplitLongLogRows(enabled);
 	}
 
 	DllExport uint32_t __stdcall AssembleCode(CpuType cpuType, char* code, uint32_t startAddress, int16_t* assembledOutput)

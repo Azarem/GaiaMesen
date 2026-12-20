@@ -16,6 +16,7 @@
 #include "Utilities/StringUtilities.h"
 
 ScriptingContext* ScriptingContext::_context = nullptr;
+bool ScriptingContext::_splitLongLogRows = true;
 
 ScriptingContext::ScriptingContext(Debugger* debugger)
 {
@@ -182,7 +183,7 @@ void ScriptingContext::Log(string message)
 	auto lock = _logLock.AcquireSafe();
 	size_t start = 0;
 
-	if(message.size() <= 200) {
+	if(message.size() <= 200 || !_splitLongLogRows) {
 		_logRows.push_back(message);
 		if(_logRows.size() > 500) {
 			_logRows.pop_front();

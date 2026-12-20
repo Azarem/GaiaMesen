@@ -39,6 +39,11 @@ namespace Mesen
 		[STAThread]
 		public static int Main(string[] args)
 		{
+			if(CommandLineHelper.IsMcpServer(args)) {
+				//MCP server mode (headless): loads the native core itself and never starts the desktop UI.
+				return Mcp.McpServerRunner.Run(args);
+			}
+
 			if(!System.Diagnostics.Debugger.IsAttached) {
 				NativeLibrary.SetDllImportResolver(Assembly.GetExecutingAssembly(), DllImportResolver);
 				NativeLibrary.SetDllImportResolver(typeof(SkiaSharp.SKGraphics).Assembly, DllImportResolver);

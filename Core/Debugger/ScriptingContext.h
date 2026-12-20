@@ -35,6 +35,7 @@ class ScriptingContext
 {
 private:
 	static ScriptingContext* _context;
+	static bool _splitLongLogRows;
 	lua_State* _lua = nullptr;
 	Timer _timer;
 	EmuSettings* _settings = nullptr;
@@ -72,6 +73,10 @@ public:
 
 	void Log(string message);
 	string GetLog();
+
+	//Long log messages are split into several rows by default (UI performance).
+	//Tools that use the script log as a data channel (the MCP server) turn this off.
+	static void SetSplitLongLogRows(bool split) { _splitLongLogRows = split; }
 
 	Debugger* GetDebugger();
 	string GetScriptName();
