@@ -532,9 +532,19 @@ namespace Mesen.Mcp
 		public TasMovie CloneInput()
 		{
 			TasMovie copy = new TasMovie() {
-				Name = Name, Author = Author, Comments = Comments, RomSha1 = RomSha1, RomName = RomName, RomPath = RomPath,
-				Platform = Platform, PortsUsed = PortsUsed, StartType = StartType, StartStatePath = StartStatePath,
-				StartStateSha1 = StartStateSha1, RerecordCount = RerecordCount, Sync = Sync.Clone()
+				Name = Name,
+				Author = Author,
+				Comments = Comments,
+				RomSha1 = RomSha1,
+				RomName = RomName,
+				RomPath = RomPath,
+				Platform = Platform,
+				PortsUsed = PortsUsed,
+				StartType = StartType,
+				StartStatePath = StartStatePath,
+				StartStateSha1 = StartStateSha1,
+				RerecordCount = RerecordCount,
+				Sync = Sync.Clone()
 			};
 			copy._rows = (ushort[])_rows.Clone();
 			copy._lag = (byte[])_lag.Clone();

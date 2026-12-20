@@ -19,7 +19,7 @@ namespace Mesen.Mcp
 		public bool HasHeaderBytes { get; init; }
 		public JsonObject? Header { get; init; }
 
-		private static readonly object _cacheLock = new object();
+		private static readonly object CacheLock = new object();
 		private static string? _cacheKey;
 		private static McpRomIdentity? _cacheValue;
 
@@ -35,7 +35,7 @@ namespace Mesen.Mcp
 
 			FileInfo info = new FileInfo(romPath);
 			string key = $"{info.FullName}|{info.Length}|{info.LastWriteTimeUtc.Ticks}|{isSnes}";
-			lock(_cacheLock) {
+			lock(CacheLock) {
 				if(_cacheKey == key && _cacheValue != null) {
 					return _cacheValue;
 				}
@@ -53,7 +53,7 @@ namespace Mesen.Mcp
 				Header = isSnes ? ParseSnesHeader(data, hasCopierHeader) : null
 			};
 
-			lock(_cacheLock) {
+			lock(CacheLock) {
 				_cacheKey = key;
 				_cacheValue = identity;
 			}

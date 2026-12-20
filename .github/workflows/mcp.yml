@@ -108,7 +108,7 @@ jobs:
           cp bin/${{ matrix.rid }}/Release/${{ matrix.lib }} dist/gaiamesen-mcp/
 
       - name: Verify output
-        run: python tools/verify_release.py dist/gaiamesen-mcp ${{ matrix.rid }} --deps-zip bin/${{ matrix.rid }}/Release/Dependencies.zip
+        run: python tools/verify_release.py dist/gaiamesen-mcp ${{ matrix.rid }} --deps-zip UI/Dependencies.zip
 
       - name: Smoke test
         run: python tools/mcp_smoke_test.py dotnet dist/gaiamesen-mcp/MesenMcpHost.dll

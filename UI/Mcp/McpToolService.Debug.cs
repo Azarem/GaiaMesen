@@ -455,7 +455,15 @@ namespace Mesen.Mcp
 						case "address": sb.Append("address "); break;
 						case "iswrite": sb.Append("(false) "); break;
 						case "isread": sb.Append("(false) "); break;
-						case "a": case "x": case "y": case "sp": case "d": case "k": case "dbr": case "ps": case "pc":
+						case "a":
+						case "x":
+						case "y":
+						case "sp":
+						case "d":
+						case "k":
+						case "dbr":
+						case "ps":
+						case "pc":
 							usesRegs = true;
 							sb.Append("R.").Append(id).Append(' ');
 							break;

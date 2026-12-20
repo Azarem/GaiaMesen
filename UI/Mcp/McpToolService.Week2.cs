@@ -330,8 +330,10 @@ namespace Mesen.Mcp
 		// MCP-08: sandboxed result files
 		// ---------------------------------------------------------------------------------------------
 
-		private string ResultsDir {
-			get {
+		private string ResultsDir
+		{
+			get
+			{
 				if(_resultsDir == null) {
 					string dir = _options.ResultsDir ?? DefaultResultsDir();
 					_resultsDir = Path.GetFullPath(dir);
@@ -505,8 +507,10 @@ namespace Mesen.Mcp
 		// ---------------------------------------------------------------------------------------------
 
 		/// <summary>All lib folders in search order: the server's own first, then the --mcp-lib-dir folders.</summary>
-		private IReadOnlyList<string> LibDirs {
-			get {
+		private IReadOnlyList<string> LibDirs
+		{
+			get
+			{
 				if(!_libDirResolved) {
 					_libDirResolved = true;
 					_libDirs = FindLibDirs();

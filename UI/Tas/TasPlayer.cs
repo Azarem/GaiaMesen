@@ -34,8 +34,8 @@ namespace Mesen.Tas
 	/// </summary>
 	public sealed class TasPlayer : IDisposable
 	{
-		private static readonly Lazy<TasPlayer> _instance = new Lazy<TasPlayer>(() => new TasPlayer());
-		public static TasPlayer Instance => _instance.Value;
+		private static readonly Lazy<TasPlayer> LazyInstance = new Lazy<TasPlayer>(() => new TasPlayer());
+		public static TasPlayer Instance => LazyInstance.Value;
 
 		private TasMovie? _movie;
 		private byte[]? _startState;

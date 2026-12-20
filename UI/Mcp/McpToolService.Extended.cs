@@ -56,7 +56,7 @@ namespace Mesen.Mcp
 		private const int ScriptLogChunkFrames = 10;
 		private const int MaxLogChunkFrames = 600;
 
-		private static readonly JsonSerializerOptions _indented = new JsonSerializerOptions() { WriteIndented = true };
+		private static readonly JsonSerializerOptions IndentedJson = new JsonSerializerOptions() { WriteIndented = true };
 
 		private readonly McpScriptLogStore _logStore = new McpScriptLogStore(ScriptLogRingSize);
 		private readonly object _breakLock = new object();
@@ -66,7 +66,7 @@ namespace Mesen.Mcp
 
 		private static McpToolResult Json(JsonNode node, bool isError = false)
 		{
-			return McpToolResult.Text(node.ToJsonString(_indented), isError);
+			return McpToolResult.Text(node.ToJsonString(IndentedJson), isError);
 		}
 
 		private static McpToolResult ErrorJson(string code, string message, JsonObject? details = null)
@@ -465,7 +465,7 @@ namespace Mesen.Mcp
 				["note"] = GetOptionalString(args, "note"),
 				["meta"] = meta
 			};
-			File.WriteAllText(SidecarPath(path), sidecar.ToJsonString(_indented));
+			File.WriteAllText(SidecarPath(path), sidecar.ToJsonString(IndentedJson));
 
 			return Json(new JsonObject() {
 				["saved"] = true,
@@ -971,7 +971,9 @@ namespace Mesen.Mcp
 			_logStore.ForgetScript(id);
 			long lost = _logStore.PendingWriteBytes(name);
 			return Json(new JsonObject() {
-				["unloaded"] = true, ["name"] = name, ["scriptId"] = id,
+				["unloaded"] = true,
+				["name"] = name,
+				["scriptId"] = id,
 				["lostWriteBytes"] = lost > 0 ? Num(lost) : null,
 				["warning"] = lost > 0 ? "The script still held queued emu.mcp.writeFile data; it was lost with the script. Advance frames before unloading." : null
 			});

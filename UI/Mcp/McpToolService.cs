@@ -5,6 +5,7 @@ using Mesen.Debugger.Labels;
 using Mesen.Interop;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -1024,6 +1025,7 @@ namespace Mesen.Mcp
 			}
 		}
 
+		[UnconditionalSuppressMessage("Trimming", "IL2090", Justification = "Mesen is a TrimmerRootAssembly (UI.csproj): every emulator state struct and its fields are kept.")]
 		private static T ApplyPatch<T>(T state, JsonElement patch) where T : struct
 		{
 			object boxed = state;
@@ -1100,6 +1102,9 @@ namespace Mesen.Mcp
 			return JsonValue.Create(value.ToString());
 		}
 
+		[UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Mesen is a TrimmerRootAssembly (UI.csproj): every emulator state struct and its fields are kept.")]
+		[UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Mesen is a TrimmerRootAssembly (UI.csproj): every emulator state struct and its fields are kept.")]
+		[UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "Mesen is a TrimmerRootAssembly (UI.csproj): every emulator state struct and its fields are kept.")]
 		private static bool TryConvertJsonToType(JsonElement value, Type targetType, out object? converted)
 		{
 			try {

@@ -232,6 +232,11 @@ jobs:
           ENTITLEMENTS: UI/Mesen.entitlements
           SIGNING_IDENTITY: Mesen
         run: |
+          # Forks have no signing certificate: leave the app unsigned instead of failing the job
+          if [ -z "$CERT_DATA" ]; then
+            echo "::notice::MACOS_CERTIFICATE secret not set; skipping code signing"
+            exit 0
+          fi
           # Export certs
           echo "$CERT_DATA" | base64 --decode > /tmp/certs.p12
           # Create keychain

@@ -123,9 +123,20 @@ namespace Mesen.Mcp
 		private static bool GetButton(DebugControllerState s, string name)
 		{
 			return name switch {
-				"a" => s.A, "b" => s.B, "x" => s.X, "y" => s.Y, "l" => s.L, "r" => s.R,
-				"up" => s.Up, "down" => s.Down, "left" => s.Left, "right" => s.Right,
-				"select" => s.Select, "start" => s.Start, "u" => s.U, "d" => s.D,
+				"a" => s.A,
+				"b" => s.B,
+				"x" => s.X,
+				"y" => s.Y,
+				"l" => s.L,
+				"r" => s.R,
+				"up" => s.Up,
+				"down" => s.Down,
+				"left" => s.Left,
+				"right" => s.Right,
+				"select" => s.Select,
+				"start" => s.Start,
+				"u" => s.U,
+				"d" => s.D,
 				_ => false
 			};
 		}
@@ -412,7 +423,7 @@ namespace Mesen.Mcp
 			if(!string.IsNullOrWhiteSpace(folder)) {
 				Directory.CreateDirectory(folder);
 			}
-			File.WriteAllText(rec.Path, file.ToJsonString(_indented));
+			File.WriteAllText(rec.Path, file.ToJsonString(IndentedJson));
 			return Json(new JsonObject() {
 				["recording"] = false,
 				["path"] = rec.Path,
@@ -519,7 +530,8 @@ namespace Mesen.Mcp
 
 		private string SlotStateFolder
 		{
-			get {
+			get
+			{
 				//Per-host instance folder, not the (possibly shared) results folder: two hosts using the same
 				//--mcp-results-dir must never overwrite each other's slot states.
 				return McpInstance.SlotDir;

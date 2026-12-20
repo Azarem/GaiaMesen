@@ -60,8 +60,8 @@ def main():
         with open(runtimeconfig, encoding="utf-8") as f:
             options = json.load(f).get("runtimeOptions", {})
         framework = options.get("framework", {})
-        if framework.get("name") != "Microsoft.NETCore.App" or not str(framework.get("version", "")).startswith("8."):
-            problems.append(f"runtimeconfig does not target Microsoft.NETCore.App 8.x: {framework}")
+        if framework.get("name") != "Microsoft.NETCore.App" or not str(framework.get("version", "")).startswith("10."):
+            problems.append(f"runtimeconfig does not target Microsoft.NETCore.App 10.x: {framework}")
         if "includedFrameworks" in options:
             problems.append("runtimeconfig is self-contained; the release must be framework-dependent")
 

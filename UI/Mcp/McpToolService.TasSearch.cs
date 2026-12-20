@@ -141,7 +141,12 @@ namespace Mesen.Mcp
 
 			byte[] data = DebugApi.GetMemoryValues(type, (uint)start, (uint)end);
 			RamSearch search = new RamSearch() {
-				Id = id, Type = type, TypeName = typeName, Start = start, End = end, Size = size,
+				Id = id,
+				Type = type,
+				TypeName = typeName,
+				Start = start,
+				End = end,
+				Size = size,
 				Signed = GetOptionalBool(args, "signed") ?? false,
 				BigEndian = GetOptionalBool(args, "bigEndian") ?? false
 			};

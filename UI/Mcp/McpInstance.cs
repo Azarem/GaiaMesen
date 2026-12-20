@@ -38,7 +38,7 @@ namespace Mesen.Mcp
 		private const long MaxSeedFileSize = 32 * 1024 * 1024;
 
 		private static readonly TimeSpan NativeCacheStaleAge = TimeSpan.FromDays(14);
-		private static readonly Dictionary<string, string> _nativeLibraries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+		private static readonly Dictionary<string, string> NativeLibraries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
 		private static FileStream? _lock;
 
@@ -152,7 +152,7 @@ namespace Mesen.Mcp
 							}
 						}
 						TouchCacheFolder(folder);
-						_nativeLibraries[entry.Name] = target;
+						NativeLibraries[entry.Name] = target;
 					} else {
 						string target = Path.Combine(Dir, entry.FullName);
 						if(!File.Exists(target)) {
@@ -174,7 +174,7 @@ namespace Mesen.Mcp
 			if(File.Exists(local)) {
 				return local;
 			}
-			if(_nativeLibraries.TryGetValue(fileName, out string? cached) && File.Exists(cached)) {
+			if(NativeLibraries.TryGetValue(fileName, out string? cached) && File.Exists(cached)) {
 				return cached;
 			}
 			if(!string.IsNullOrEmpty(Dir)) {
