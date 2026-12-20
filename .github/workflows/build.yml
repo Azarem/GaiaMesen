@@ -1,6 +1,8 @@
 name: Build Mesen
 
-on: [push, pull_request]
+# Branch pushes and pull requests build everything except Intel macOS, whose runners are slow and often queued.
+# Intel macOS is built on manual runs (workflow_dispatch) and tag pushes only.
+on: [push, pull_request, workflow_dispatch]
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -8,7 +10,7 @@ env:
 
 jobs:
   windows:
-    if: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
     strategy:
       matrix:
         platform: [
@@ -63,7 +65,7 @@ jobs:
 
 
   linux:
-    if: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
     strategy:
       matrix:
         compiler: [gcc, clang, clang_aot]
@@ -122,7 +124,7 @@ jobs:
           path: bin/linux-${{ matrix.platform.path }}/Release/linux-${{ matrix.platform.path }}/publish/Mesen
 
   appimage:
-    if: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
     strategy:
       matrix:
         compiler: [clang_appimage]
@@ -174,14 +176,12 @@ jobs:
 
 
   macos:
-    if: ${{ (github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository) }}
+    if: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) }}
     strategy:
       matrix:
         compiler: [clang, clang_aot]
-        platform: [
-          {os: macos-15-intel, arch: x64},
-          {os: macos-15, arch: arm64}
-        ]
+        # Intel (macos-15-intel) only on manual runs and tag pushes; Apple Silicon always
+        platform: ${{ fromJSON((github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) && '[{"os":"macos-15-intel","arch":"x64"},{"os":"macos-15","arch":"arm64"}]' || '[{"os":"macos-15","arch":"arm64"}]') }}
         include:
           - compiler: clang
             make_flags: ""

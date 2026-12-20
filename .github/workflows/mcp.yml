@@ -24,17 +24,32 @@ env:
   DOTNET_NOLOGO: 1
 
 jobs:
+  # Intel macOS runners are slow and often queued: osx-x64 is built on manual runs (workflow_dispatch) and tag pushes
+  # only; every other push and pull request builds the other four.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          WITH_INTEL: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) }}
+        run: |
+          entries='{"rid":"win-x64","os":"windows-2025-vs2026","lib":"MesenCore.dll"},
+            {"rid":"linux-x64","os":"ubuntu-22.04","lib":"MesenCore.so"},
+            {"rid":"linux-arm64","os":"ubuntu-22.04-arm","lib":"MesenCore.so"},
+            {"rid":"osx-arm64","os":"macos-15","lib":"MesenCore.dylib","timeout":45}'
+          if [ "$WITH_INTEL" = "true" ]; then
+            entries="$entries"',{"rid":"osx-x64","os":"macos-15-intel","lib":"MesenCore.dylib","timeout":45}'
+          fi
+          echo "matrix={\"include\":[$(echo "$entries" | tr -d '\n ')]}" >> "$GITHUB_OUTPUT"
+
   build:
     name: MCP ${{ matrix.rid }}
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { rid: win-x64,     os: windows-2025-vs2026, lib: MesenCore.dll }
-          - { rid: linux-x64,   os: ubuntu-22.04,        lib: MesenCore.so }
-          - { rid: linux-arm64, os: ubuntu-22.04-arm,    lib: MesenCore.so }
-          - { rid: osx-x64,     os: macos-15-intel,      lib: MesenCore.dylib, timeout: 45 }
-          - { rid: osx-arm64,   os: macos-15,            lib: MesenCore.dylib, timeout: 45 }
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout || 60 }}
     defaults:
