@@ -18,6 +18,10 @@ The server was ported from mesen2-mcp 0.6.0 without changing tool names, paramet
 - `get_capabilities` gains an `instance` object (`dir`, `automatic`, `userHomeFolder`, `processId`); `homeFolder` now reports the instance folder.
 - `Mesen --mcp-server` works again (reflection-based JSON is enabled for that process) and reports the same `serverInfo.version` as MesenMcpHost (embedded from `mcp-version.txt`).
 
+## TAS tooling (0.7.0)
+
+Ported from the (then uncommitted) TAS work of mesen2-mcp: an editable per-frame input timeline driven by a new core input provider (`Core/Shared/Movies/TasInputProvider`), per-poll lag bookkeeping in `BaseControlManager`, Lua `emu.getLagCount/getPollCount/isLagFrame/getTasFrame/getTasInput`, and 28 MCP tools (`tas_*`, `ram_search_*`, `watch_*`), including BizHawk `.bk2` import/export. See [MCP_README.md](MCP_README.md#tas-tooling). Input injection is SNES-controller only for now. In GaiaMesen the TAS working files live in the host's instance folder (`<instance>/tas`).
+
 ## Start MCP Server Mode
 
 Preferred (stable stdio host):

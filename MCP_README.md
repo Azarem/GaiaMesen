@@ -17,6 +17,7 @@ It is a fork of Mesen2 that keeps the emulation core and adds the server on top.
 - **Debug:** halting breakpoints with conditions, non-halting count and log breakpoints, execution traces to files, code/data log (CDL), profiler, access counters.
 - **See:** in-process PNG screenshots with crop, scale and per-layer rendering.
 - **Control input:** hold buttons, play frame-exact sequences, record input to a file and replay it, with the ROM SHA-1 verified.
+- **Make TASes:** frame-exact movie editing with a greenzone, lag-frame detection, branches, `tas_try` input searches, RAM search, determinism verification and BizHawk `.bk2` import/export (see "TAS tooling").
 - **Script:** Lua scripting with a helper kit and ready-made recipes; atomic `run_script` experiments.
 - **Compare:** two ROMs in two slots, replaying the same input and reporting the first divergence (useful for ROM hacks and rebuilds).
 - **Stay safe:** save states and recordings are bound to the ROM they were made with, output files are sandboxed to a results folder, and a built-in `self_test` verifies the setup.
@@ -250,6 +251,7 @@ Several agents can each start their own server on the same machine, at the same 
 - **Explicit flags still win.** `--mcp-results-dir` and `--mcp-lib-dir` work as before. Hosts that share one `--mcp-results-dir` keep their slot states apart (they live in the instance folder); files they write with the same relative name in a shared results folder do of course overwrite each other, so give each agent its own results folder when that matters.
 - **Native libraries** are loaded from next to the host (the build copies `MesenCore` there) or from a shared, content-addressed, read-only cache under `<temp>/GaiaMesen-mcp/.native/`; nothing is copied per instance and the core is never loaded from the desktop home folder (which may hold another version).
 - **Cleanup.** An automatic instance folder is deleted when its host exits, unless results were written to its default results folder; leftover automatic folders are pruned after 3 days. An explicit `--mcp-instance-dir` is never deleted.
+- TAS sessions keep their working files (greenzone and branch states, imported start states, the state-hash sync file) in `<instance>/tas`, so TAS sessions of different hosts never share files; movies you export go wherever you point them (relative paths: the results folder).
 - There are no named pipes, mutexes or single-instance checks in server mode (the desktop's single-instance logic is bypassed).
 
 `tools/mcp_isolation_test.py` starts hosts side by side and checks all of this.
@@ -307,12 +309,57 @@ A power cycle builds a new debugger, so scripts loaded earlier (and Lua-backed `
 
 `emu.createSavestate` works only inside an exec memory callback.
 
-`includes: ["mesen_kit", "iog_kit"]` loads modules from the lib folder:
+`includes: ["mesen_kit", "iog_kit", "tas_kit"]` loads modules from the lib folder:
 
 - `mesen_kit`: `kit.r8/r16/w8/w16`, `kit.setBit/getBit`, `kit.frame`, `kit.onFrame`, `kit.machine`, `kit.pulse/stopPulse`, `kit.topCounts`, `kit.wramOffset(addr)`, `kit.finish(result)`.
+- `tas_kit`: TAS helpers (`tas.play`, `tas.lag`, `tas.series`, `tas.rng`, `tas.mask`, `tas.buttons`, `tas.movieInput`, `tas.frame`); see "TAS tooling".
 - `iog_kit` (Illusion of Gaia): `iog.warp{scene, x, y, facing, scroll, flags, quick, ...}` (`quick = true` writes only `sceneNext`, keeps the scene's default spawn and ignores x/y; a scene other than the default without x/y uses it automatically; it also works from the title screen after about 450 frames; the result has `inputLocked` (`$065A != 0`) and `bannerShown`, waits up to `unlockWait` extra frames (default 60) for the joypad, and returns `ok: false, reason: "input_locked"` if it is still locked), `iog.setEventFlag/getEventFlag`, `iog.state()`.
 
-`list_recipes` and `run_recipe {name, args?, frames?}` run ready-made scripts from every lib folder: `warp`, `census_pc`, `exec_coverage` plus your own. In a recipe the Lua table `args` holds the arguments. `run_until` takes `includes` as a top-level argument too.
+`list_recipes` and `run_recipe {name, args?, frames?}` run ready-made scripts from every lib folder: `warp`, `census_pc`, `exec_coverage`, `tas_title_skip`, `tas_rng_scan` plus your own. In a recipe the Lua table `args` holds the arguments. `run_until` takes `includes` as a top-level argument too.
+
+## TAS tooling
+
+Tools, a Lua API and a BizHawk `.bk2` bridge for making and replaying tool-assisted speedruns (SNES). The workflow follows the [TASVideos TASing guide](https://tasvideos.org/TASingGuide): a movie of per-frame input, a greenzone of save states so any frame can be reached and re-recorded quickly, lag-frame detection, branches, searches for better input, and a determinism check before the movie is exported.
+
+**Frame model.** *Position* F is the number of frames stepped from the movie start. Row F of the movie is applied at the vblank controller poll of the step F to F+1, and the game reads it in that same step. The state at position G therefore shows the effect of rows 0..G-1 (the same convention as BizHawk's frame count). A row is a *lag frame* when the game did not read the pad before the next poll; that is known one frame later, so the flag of row r is final at position r+2 (`tas_get_input` shows `unknown` until then, and `tas_lag_log` reports the newest row as `provisional`, using the core's `InputReadSoFar`).
+
+**Session.**
+
+- `tas_new {start: "power"|"reset"|"state"}` starts a session. It applies the *sync settings* (the emulation settings that affect reproducibility), puts the console at the movie start, hooks the movie into the controller ports and saves the frame 0 anchor of the greenzone. While a session is active the movie drives the pads (`set_input`/`play_input` overrides are cleared). `tas_set_mode` switches read-only (playback, input protected) and read-write (recording/editing), or ends the session (`off`).
+- Sync settings: `ramPowerOnState` (default `allZeros`, because the usual random power-on RAM makes every power cycle different), `enableRandomPowerOnState=false`, `region`, `spcClockSpeedAdjustment`, `ppuExtraScanlinesBeforeNmi/AfterNmi`, `gsuClockSpeed`, `allowInvalidInput`, `enableStrictBoardMappings`, `port1`/`port2` (`snesController` by default; a port without a pad gives no input and no lag detection). They are stored with the movie. Mesen loads the ROM's battery file on power-on; remove it for a clean start (the session reports a warning).
+- Only plain SNES pads are driven (no multitap). Each row holds 8 port masks; BK2 export writes `portsUsed` ports (default 2).
+
+**Navigating.** `tas_step {frames, buttons?}` moves by frames (negative goes back, `skipLag` skips lag frames), `tas_seek {frame}` goes to an exact frame, `tas_play` plays on. Forward moves run the emulator, backward moves load the nearest greenzone state at or before the target and run forward. Savestates are kept at `<results>/tas/greenzone/<session>/` (every `greenzoneInterval` frames, default 60, at most `maxGreenzoneStates`, default 300; the state with the smallest gap to its neighbours is evicted first; frame 0 is never evicted). `tas_greenzone` shows, captures (optionally pinned), clears or prunes it; `tas_set_mode` changes the interval and the limit.
+
+**Editing.** `tas_edit {op}`: `set` (rows or run-length `sequence`), `press`, `release`, `toggle`, `clear`, `insert`, `delete`, `truncate`, `copy`, `paste`, `marker`, `subtitle`. An edit at frame e invalidates greenzone states after e and the lag flags from e. With `restore=true` (default) an edit before the current position moves the emulator back to the edit point. In read-write mode the movie grows as you step past its end (the stepped input is recorded). `tas_get_input` and `tas_lag_log` read the movie and the lag flags back (`.` input read, `L` lag, `?` unknown).
+
+**Rerecords.** The rerecord count goes up when a seek in read-write mode loads a state while the position is later than the loaded frame, on `tas_branch_load` and by one per `tas_try` candidate. It is stored in the BK2 header.
+
+**Branches.** `tas_branch_save|load|list|diff` keep named copies of the input with a save state; `tas_branch_diff` reports the first differing frame and the ranges. `tas_try` and `tas_scan_delay` run candidate input from the current position (each from the same state), read watched values and the lag count after `runFrames` (or stop early at `until`), report the first frame `target` holds, and pick the best by `score {watch, goal: max|min}` or by `target`; `commit` (`best` or a candidate index) writes the chosen candidate into the movie. The movie and the position are restored after the search.
+
+**Search and watches.** `ram_search_start|filter|list` is a RAM search over the emulator (equal, notEqual, greater, less, greaterEqual, lessEqual, between, changed, unchanged, increased, decreased, delta; compared with a value, the previous or the initial snapshot). `watch_set` defines named watches and `watch_sample` steps frames recording them (through the TAS position when a session is active).
+
+**Determinism.** `tas_verify {runs, checkpointEvery, compare, record}` replays the movie from its start (`runs` times, default 2), hashes the machine state (WRAM, VRAM, CGRAM, OAM, SPC RAM, save RAM, CPU registers) every `checkpointEvery` frames (default 600), and reports the first divergent checkpoint. `record=true` stores the hashes in the movie (and in `Mesen.json` of an export); `compare=true` checks the replay against stored hashes, for example after an import. Run it before submitting: a movie that does not replay identically twice will not sync anywhere else.
+
+**Files.** `tas_export_bk2` / `tas_import_bk2` read and write BizHawk `.bk2` (the format TASVideos accepts for SNES). The ROM SHA-1 is checked on import (`rom_mismatch`). A Mesen export contains `Header.txt` (core `Mesen2-MCP`), `Input Log.txt` (BK2 SNES log key, `UDLRsSYBXAlr`), `Comments.txt`, `Subtitles.txt`, `SyncSettings.json` and a `Mesen.json` (sync settings, markers, checkpoints, lag flags, start type); a movie that starts from a savestate embeds `Mesen.StartState.mss`. Foreign BK2 files import best effort (`frameOffset` shifts the input to compensate for a different frame alignment) with warnings for another core, `Reset`/`Power` events (not replayed) and savestate starts. `tas_import_input` reads the older `record_input` files (`mesen-mcp-input/1`). `tas_export_msm`, `tas_import_msm` and `tas_play_msm` bridge Mesen's own `.msm` movie format (play through the core's movie player).
+
+**TAS Player (UI).** *Tools > Movies > Play BizHawk TAS (.bk2)...* opens a small window for watching a BizHawk movie in the Mesen2 window (enabled with a SNES game running). Pick a `.bk2` with *Browse...*: the window shows the game, author, length, rerecords, whether the loaded ROM matches the movie's SHA-1 and the import warnings (another core, savestate start, Reset/Power events). *Frame offset* (with *Apply*) shifts the input to fine tune the sync, and the *Play anyway* check box (shown on a ROM mismatch) lets you start with a ROM that does not match. *Play from power-on* applies the sync settings, power cycles the console and feeds the movie to controller 1 and 2 from frame 0 (the core re-arms itself on every power cycle or reset through `TasSetAutoStart`, so the movie restarts at frame 0 whenever the game is reloaded). The window shows the frame, the lag frames and a progress bar; *Stop* (or reaching the end of the movie, or closing the window) gives the controllers back and restores your SNES controller and RAM power-on settings. It plays; editing, branches and searches stay in the MCP tools. The same movie loads in a session with `tas_import_bk2`.
+
+**Lua.** `emu.getLagCount()`, `emu.getPollCount()`, `emu.isLagFrame()`, `emu.getTasFrame()` (-1 without a session) and `emu.getTasInput(frame[, port])` (-1 without a session). The `tas_kit` module (`includes: ["tas_kit"]`) adds `tas.play{...}` (poll-relative run-length input), `tas.lag()`, `tas.series`, `tas.rng{...}` (history, changes, `matches`, `cycle`), `tas.mask`, `tas.buttons`, `tas.movieInput` and `tas.frame`. Recipes: `tas_title_skip` (how early a title screen accepts input; first input-read frame, lag frames, first frame a watch is reached) and `tas_rng_scan` (RNG variable per frame: changes, advances before it repeats, frames matching a target).
+
+**Limits.** There is no stop-at-poll provider API (frame stepping is already exact), multitaps are unsupported, `Reset`/`Power` events in a movie are not replayed, and the lag flag of the newest row is provisional. A cross-emulator BK2 only syncs if the other emulator matches Mesen's timing; treat a Mesen `.bk2` as best effort outside Mesen. Savestates now include the controller's "input was read" flag (older states still load).
+
+```
+load_rom {path, paused: true}
+tas_new {start: "power", name: "run", author: "me"}
+tas_edit {op: "set", frame: 0, sequence: [{frames: 2, buttons: ["start"]}, {frames: 1}]}
+tas_seek {frame: 600}
+tas_lag_log {start: 0, count: 600}                     -> "LLL..L" (. read, L lag)
+tas_branch_save {name: "before_boss"}
+tas_try {candidates: [...], runFrames: 120, watch: [...], score: {watch: "hp", goal: "max"}}
+tas_verify {runs: 2, record: true}
+tas_export_bk2 {path: "run.bk2"}
+```
 
 ## Typical workflows
 
@@ -338,6 +385,9 @@ All tests run against a real ROM and take `--host <MesenMcpHost.dll>` (use the D
 | `python tools/mcp_week2_test.py` | Labels, turbo and `run_until`, result files, Lua kit and recipes |
 | `python tools/mcp_week3_test.py` | Breakpoints, memory, trace, screenshots, PPU state, input, events, slots, `self_test` |
 | `python tools/mcp_week4_test.py` | Server 0.5.0: several lib folders, capabilities without a ROM, JSON memory tools, hit offsets, rewind, watchdog, quick warp |
+| `python tools/tas_compare_bizhawk.py --trace CSV [--frame-offset N] [--frames N]` | Compares Mesen's replay of a BK2 with a per-frame BizHawk trace (made by `tools/bizhawk/tas_trace.lua` under EmuHawk, which plays the movie with its bsnes v087 core): boot alignment, lag-flag mismatches, first scene/position divergence. For the lehulk IOG movie `--frame-offset -4` removes the lag-flag mismatches over the first 5,400 frames (no offset: first mismatch at frame 1,073) |
+| `python tools/mcp_iog_playthrough_test.py [--bk2 PATH] [--frames N \| --full]` | Plays a real BizHawk TAS of Illusion of Gaia (default `gaia-iog-baserom/rebuilt/lehulk-illusionofgaia.bk2`, 383,225 frames) through the TAS tools: import, boot lag, determinism of two replays, sampled scene/position/HP, screenshots |
+| `python tools/mcp_tas_test.py` | Server 0.7.0 TAS tooling: sync settings, greenzone, editing, lag log, branches, `tas_try`, RAM search, `tas_verify`, BK2/msm/legacy files, Lua API and recipes (Illusion of Gaia) |
 | `python tools/mcp_iog_e2e_test.py` | End to end: Illusion of Gaia warped into Edward's Castle |
 | `python tools/mcp_smoke_test.py dotnet <MesenMcpHost.dll>` | No ROM needed: starts the server, checks `initialize`, the version and the tool list, then `stop` (used by CI) |
 | `python tools/verify_release.py <dist> <rid>` | No ROM needed: checks a published folder for every file the server needs (used by CI) |
@@ -350,7 +400,7 @@ More detail: [MCP_TOOLS_CONTRACT.md](MCP_TOOLS_CONTRACT.md) (behaviour of each e
 ## Tool Reference
 
 <!-- MCP-API:BEGIN -->
-_81 tools, generated from the server's `tools/list` by `tools/gen_api_docs.py`. Every tool also accepts the optional `slot` argument (see Conventions)._
+_109 tools, generated from the server's `tools/list` by `tools/gen_api_docs.py`. Every tool also accepts the optional `slot` argument (see Conventions)._
 
 | Category | Tools |
 |---|---|
@@ -362,6 +412,9 @@ _81 tools, generated from the server's `tools/list` by `tools/gen_api_docs.py`. 
 | [Code/data log (CDL)](#codedata-log-cdl) | [`get_cdl_data`](#get_cdl_data), [`get_cdl_statistics`](#get_cdl_statistics), [`reset_cdl`](#reset_cdl), [`save_cdl`](#save_cdl), [`load_cdl`](#load_cdl) |
 | [Video and PPU](#video-and-ppu) | [`take_screenshot`](#take_screenshot), [`get_ppu_state`](#get_ppu_state), [`get_dma_state`](#get_dma_state), [`get_oam`](#get_oam), [`get_tilemap_info`](#get_tilemap_info), [`get_tilemap_size`](#get_tilemap_size), [`get_palette_info`](#get_palette_info) |
 | [Input](#input) | [`get_input`](#get_input), [`set_input`](#set_input), [`clear_input`](#clear_input), [`play_input`](#play_input), [`record_input`](#record_input), [`play_input_file`](#play_input_file) |
+| [TAS session and movie](#tas-session-and-movie) | [`tas_new`](#tas_new), [`tas_status`](#tas_status), [`tas_set_mode`](#tas_set_mode), [`tas_get_input`](#tas_get_input), [`tas_edit`](#tas_edit), [`tas_seek`](#tas_seek), [`tas_play`](#tas_play), [`tas_step`](#tas_step), [`tas_lag_log`](#tas_lag_log), [`tas_greenzone`](#tas_greenzone), [`tas_verify`](#tas_verify) |
+| [TAS branches, search and watches](#tas-branches-search-and-watches) | [`tas_branch_save`](#tas_branch_save), [`tas_branch_load`](#tas_branch_load), [`tas_branch_list`](#tas_branch_list), [`tas_branch_diff`](#tas_branch_diff), [`tas_try`](#tas_try), [`tas_scan_delay`](#tas_scan_delay), [`ram_search_start`](#ram_search_start), [`ram_search_filter`](#ram_search_filter), [`ram_search_list`](#ram_search_list), [`watch_set`](#watch_set), [`watch_sample`](#watch_sample) |
+| [TAS movie files](#tas-movie-files) | [`tas_import_bk2`](#tas_import_bk2), [`tas_export_bk2`](#tas_export_bk2), [`tas_import_input`](#tas_import_input), [`tas_import_msm`](#tas_import_msm), [`tas_export_msm`](#tas_export_msm), [`tas_play_msm`](#tas_play_msm) |
 | [Save states](#save-states) | [`save_state_file`](#save_state_file), [`load_state_file`](#load_state_file), [`list_states`](#list_states) |
 | [Lua scripting and recipes](#lua-scripting-and-recipes) | [`load_script`](#load_script), [`run_script`](#run_script), [`get_script_log`](#get_script_log), [`get_script_result`](#get_script_result), [`list_scripts`](#list_scripts), [`unload_script`](#unload_script), [`list_recipes`](#list_recipes), [`run_recipe`](#run_recipe) |
 | [Server and events](#server-and-events) | [`get_capabilities`](#get_capabilities), [`get_server_status`](#get_server_status), [`self_test`](#self_test), [`subscribe_events`](#subscribe_events) |
@@ -986,6 +1039,357 @@ Replay a recording made by record_input. The ROM SHA-1 in the header must match 
 | `loadStartState` | boolean |  | Load the start state named in the header first (default false) |
 | `turbo` | boolean |  | Run without the frame limiter |
 | `release` | boolean |  | Release the buttons afterwards (default true) |
+
+### TAS session and movie
+
+#### `tas_new`
+
+Start a TAS session: applies the deterministic sync settings, puts the console at the movie start (power cycle / reset / a state), hooks the movie input into the controllers, and takes the frame 0 anchor state of the greenzone. Settings default to RamPowerOnState=allZeros and no random power-on state (override in sync). While a session is active the movie drives the controller ports (input overrides are cleared). Position F = frames stepped from the start; the state at F shows the effect of rows 0..F-1. Note: Mesen loads the ROM's battery file on power-on; remove it for a clean start.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `start` | string |  | power (default) \| reset \| state |
+| `statePath` | string |  | State file the movie starts from (start=state) |
+| `name` | string |  | Movie name |
+| `author` | string |  | Author |
+| `comments` | string |  | Comments |
+| `sync` | object |  | Sync settings overrides: ramPowerOnState (allZeros\|allOnes\|random), enableRandomPowerOnState, region, spcClockSpeedAdjustment, ppuExtraScanlinesBeforeNmi, ppuExtraScanlinesAfterNmi, gsuClockSpeed, allowInvalidInput, enableStrictBoardMappings, port1 and port2 (snesController\|none; default snesController, required for input and lag detection) |
+| `portsUsed` | integer |  | Number of controller ports recorded in exports (1-4, default 2) |
+| `greenzoneInterval` | integer |  | Frames between greenzone states (default 60) |
+| `maxGreenzoneStates` | integer |  | Greenzone size limit (default 300); the state with the smallest gap is evicted first |
+| `readOnly` | boolean |  | Start in read-only mode (default false) |
+
+#### `tas_status`
+
+Report the TAS session: position, movie length, mode, rerecord count, lag summary, greenzone, branches, sync settings and warnings.
+
+_No parameters._
+
+#### `tas_set_mode`
+
+Switch the session mode (read-only: playback, input is protected; read-write: recording/editing; off: end the session and release the controllers) and adjust session metadata or greenzone limits.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `mode` | string |  | read-only \| read-write \| off |
+| `greenzoneInterval` | integer |  | Frames between greenzone states (5-3600) |
+| `maxGreenzoneStates` | integer |  | Greenzone size limit (8-2000) |
+| `name` | string |  | Movie name |
+| `author` | string |  | Author |
+| `comments` | string |  | Comments |
+| `portsUsed` | integer |  | Number of controller ports recorded in exports (1-4) |
+
+#### `tas_get_input`
+
+Read movie rows. Each row lists the buttons per port as BK2 strings (UDLRsSYBXAlr, '.' = off) with the lag flag (read | lag | unknown) and the marker text.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `start` | integer |  | First frame (default: current position) |
+| `count` | integer |  | Rows (default 50, max 5000) |
+| `format` | string |  | bk2 (default) \| names \| mask |
+
+#### `tas_edit`
+
+Edit the movie (read-write mode). op: set (rows or sequence), press | release | toggle (buttons over frame..frame+count-1), clear, insert (empty rows), delete, truncate, copy, paste (insert | overwrite), marker, subtitle. An edit at frame e invalidates the greenzone after e and the lag flags from e. With restore=true (default) an edit before the current position moves the emulator back to the edit point (counts as a rerecord).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `op` | string | yes | set \| press \| release \| toggle \| clear \| insert \| delete \| truncate \| copy \| paste \| marker \| subtitle |
+| `frame` | integer |  | First frame |
+| `count` | integer |  | Number of frames (default 1) |
+| `port` | integer |  | Port (default 0) |
+| `buttons` | string |  | Buttons as a list of names, a 12 character BK2 string (UDLRsSYBXAlr, '.' = off) or an integer mask |
+| `mask` | integer |  | Button mask |
+| `bk2` | string |  | BK2 button string |
+| `rows` | array<object> |  | set: [{frame, port?, ports?, buttons\|mask\|bk2}] |
+| `sequence` | array<object> |  | set: run-length segments written from frame: [{frames, buttons, port?, ports?}] |
+| `mode` | string |  | paste: insert \| overwrite (default overwrite) |
+| `text` | string |  | marker / subtitle text (empty removes a marker) |
+| `duration` | integer |  | subtitle duration in frames (default 120) |
+| `restore` | boolean |  | Move back to the edit point when it is before the current position (default true) |
+| `timeoutMs` | integer |  | Timeout for the restore |
+
+#### `tas_seek`
+
+Go to an exact frame: loads the nearest greenzone state at or before it (or just runs forward when that is closer) and runs to the frame. Backward seeks in read-write mode count as rerecords.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `frame` | integer | yes | Target frame |
+| `turbo` | boolean |  | Run without the frame limiter |
+| `timeoutMs` | integer |  | Timeout |
+
+#### `tas_play`
+
+Play the movie forward from the current position. frames or to select the length; by default it stops at the end of the movie (stopAtEnd). until stops at the first frame a memory condition holds ({memType?, address, size?, op, value, mask?}) or when the finished frame lagged ({"type":"lag"}).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `frames` | integer |  | Frames to play |
+| `to` | integer |  | Play until this frame |
+| `stopAtEnd` | boolean |  | Stop at the end of the movie (default true) |
+| `until` | object |  | Stop condition (memory compare or lag) |
+| `turbo` | boolean |  | Run without the frame limiter |
+| `timeoutMs` | integer |  | Timeout |
+
+#### `tas_step`
+
+Frame advance. Read-write mode: input (or buttons/mask/bk2/port/ports) is written to the row about to be applied; without input the existing row is kept. Negative frames step backwards. skipLag repeats the input until the game read it (the frame was not a lag frame). Response includes lastFrameLag (provisional) for the row just applied.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `frames` | integer |  | Frames (default 1, negative = back) |
+| `input` | object |  | Input of one or more frames: {frames?, buttons\|mask\|bk2\|input, port?, ports?:{"0":..,"1":..}} |
+| `buttons` | string |  | Buttons as a list of names, a 12 character BK2 string (UDLRsSYBXAlr, '.' = off) or an integer mask |
+| `mask` | integer |  | Button mask |
+| `bk2` | string |  | BK2 button string |
+| `port` | integer |  | Port for buttons/mask/bk2 (default 0) |
+| `ports` | object |  | Per-port input {"0": buttons, "1": buttons} |
+| `skipLag` | boolean |  | Repeat the input until a frame reads it (max 600 frames) |
+| `turbo` | boolean |  | Run without the frame limiter |
+| `timeoutMs` | integer |  | Timeout |
+
+#### `tas_lag_log`
+
+Lag flags of movie rows: log string ('.' read, 'L' lag, '?' unknown), lag frame ranges and counts. Row r is final at position r+2; the latest row is reported as provisional (inputReadSoFar).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `start` | integer |  | First frame (default 0) |
+| `count` | integer |  | Rows (default 600, max 5000) |
+
+#### `tas_greenzone`
+
+Greenzone (save states along the movie): status, capture a state at the current position, clear, or set the interval and limit.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `action` | string |  | status (default) \| capture \| clear \| prune |
+| `pin` | boolean |  | capture: keep the state when the limit forces evictions |
+
+#### `tas_verify`
+
+Verify a movie: replays it from the start (by default re-doing the power cycle / reset / start state) and hashes the machine state (work RAM, VRAM, CGRAM, OAM, SPC RAM, save RAM, CPU registers) every checkpointEvery frames. runs=2 proves determinism (both runs must produce identical hashes); compare=true checks against the checkpoints stored in the movie; record=true stores them (they are written to BK2 exports).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `to` | integer |  | Last frame (default: end of the movie) |
+| `checkpointEvery` | integer |  | Frames between hashes (default 600) |
+| `runs` | integer |  | Replays (1-5, default 2) |
+| `fromStart` | boolean |  | Re-do the movie start before each run (default true); false starts from the frame 0 anchor state |
+| `compare` | boolean |  | Compare run 1 with the checkpoints stored in the movie |
+| `record` | boolean |  | Store the hashes of run 1 in the movie |
+| `turbo` | boolean |  | Run without the frame limiter |
+| `timeoutMs` | integer |  | Timeout per run |
+
+### TAS branches, search and watches
+
+#### `tas_branch_save`
+
+Save a branch: a state at the current position plus a copy of the whole movie input (with lag flags and markers). Branches are not evicted from the greenzone.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `name` | string |  | Branch name (default: branch <id>) |
+| `note` | string |  | Free note |
+
+#### `tas_branch_load`
+
+Load a branch (read-write mode): replaces the movie input with the branch's, restores its state and position. Counts as a rerecord.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `branch` | string | yes | Branch id or name |
+
+#### `tas_branch_list`
+
+List the branches of the session.
+
+_No parameters._
+
+#### `tas_branch_diff`
+
+Compare the input of two branches (or a branch and the current movie): first differing frame, number of differing frames and their ranges.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `a` | string |  | Branch id or name (default: the current movie) |
+| `b` | string | yes | Branch id or name |
+
+#### `tas_try`
+
+Try several input candidates from one position and compare the outcome. Every candidate is {label?, sequence:[{frames, buttons, port?, ports?}]} or {label?, buttons, frames?}. Each runs runFrames frames from the start state (rows after the candidate come from the movie unless continueMovie=false); the movie is not changed unless commit selects a candidate. Reports the watched values, lag frames and whether target (a condition like {address, op, value}) was reached. score {watch, goal: max|min} or target pick the best candidate. Each candidate counts as a rerecord.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `frame` | integer |  | Start frame (default: current position) |
+| `candidates` | array<object> | yes | Candidates |
+| `runFrames` | integer |  | Frames to run per candidate (default: longest candidate + 20) |
+| `continueMovie` | boolean |  | Rows after a candidate come from the movie (default true) |
+| `watch` | array<object> |  | Values read at the end: [{name?, memType?, address, size?, signed?, bigEndian?}] |
+| `until` | object |  | Stop a candidate early at the first frame this condition holds |
+| `target` | object |  | Condition that makes a candidate a hit; the frame it first holds is reported |
+| `score` | object |  | {watch: name, goal: max\|min} |
+| `trace` | boolean |  | Report the watched values after every frame |
+| `commit` | string |  | none (default) \| best \| <candidate index> |
+| `timeoutMs` | integer |  | Timeout per candidate |
+
+#### `tas_scan_delay`
+
+Scan input delays: for every delay d in minDelay..maxDelay the idle input is held for d frames, then the action input for hold frames, then runFrames frames run. Reports the watched values, lag frames and the first delay that reaches target. Same options as tas_try. Use it to find the earliest frame an input works (menu, text box, jump buffer).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `frame` | integer |  | Start frame (default: current position) |
+| `buttons` | string |  | Action buttons (names, BK2 string) |
+| `mask` | integer |  | Action button mask |
+| `bk2` | string |  | Action BK2 string |
+| `ports` | object |  | Action input per port |
+| `port` | integer |  | Port (default 0) |
+| `idle` | string |  | Buttons held during the delay frames (default none) |
+| `hold` | integer |  | Frames the action is held (default 1) |
+| `minDelay` | integer |  | First delay (default 0) |
+| `maxDelay` | integer |  | Last delay (default 30, max 600) |
+| `step` | integer |  | Delay step (default 1) |
+| `runFrames` | integer |  | Frames to run per delay (default maxDelay + hold + 30) |
+| `continueMovie` | boolean |  | Rows after the action come from the movie (default false: empty input) |
+| `watch` | array<object> |  | Values read at the end |
+| `until` | object |  | Stop a run early at the first frame this condition holds |
+| `target` | object |  | Condition that makes a delay a hit |
+| `score` | object |  | {watch: name, goal: max\|min} |
+| `trace` | boolean |  | Report the watched values after every frame |
+| `commit` | string |  | none (default) \| best \| <candidate index> |
+| `timeoutMs` | integer |  | Timeout per delay |
+
+#### `ram_search_start`
+
+Start a RAM search (like BizHawk's RAM Search): snapshots the values of a memory range as the candidate set. Filter it with ram_search_filter while the game runs, list the survivors with ram_search_list.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | string |  | Search id (default "default"); an existing search with this id is replaced |
+| `memType` | string |  | Memory type (default workRam) |
+| `start` | integer |  | First address (default 0) |
+| `end` | integer |  | Last address, inclusive (default: end of the memory) |
+| `size` | integer |  | Value size in bytes: 1, 2 or 4 (default 1) |
+| `alignment` | integer |  | Address step (default: size) |
+| `signed` | boolean |  | Signed values |
+| `bigEndian` | boolean |  | Big endian values |
+
+#### `ram_search_filter`
+
+Keep the candidates whose current value satisfies compare. compare: equal | notEqual | greater | less | greaterEqual | lessEqual | between (value..value2) | changed | unchanged | increased | decreased | delta (current - previous == value). to: value (compare against value; default when value is given) | previous (value at the last start/filter; default otherwise) | initial. The previous values are refreshed afterwards.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | string |  | Search id (default "default") |
+| `compare` | string | yes | Comparison |
+| `to` | string |  | value \| previous \| initial |
+| `value` | integer |  | Value to compare against |
+| `value2` | integer |  | Upper bound for between |
+
+#### `ram_search_list`
+
+List the surviving candidates of a RAM search with their current, previous and initial values.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `id` | string |  | Search id (default "default") |
+| `limit` | integer |  | Rows (default 100, max 5000) |
+| `offset` | integer |  | Skip rows |
+
+#### `watch_set`
+
+Define the watch list: watches [{name?, memType?, address, size?, signed?, bigEndian?}] replaces it, add appends, remove deletes by name, clear empties it.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `watches` | array<object> |  | Replaces the list |
+| `add` | array<object> |  | Entries to append |
+| `remove` | array<string> |  | Names to remove |
+| `clear` | boolean |  | Empty the list first |
+
+#### `watch_sample`
+
+Read the watch list now, or advance frames and sample it every frame (during a TAS session the movie input is applied and the TAS frame number is reported). Returns at most maxRows rows.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `frames` | integer |  | Frames to advance (default 0 = sample once) |
+| `every` | integer |  | Sample every N frames (default 1) |
+| `maxRows` | integer |  | Row limit (default 1000, max 20000) |
+| `onlyChanges` | boolean |  | Only report frames where a value changed |
+| `timeoutMs` | integer |  | Timeout |
+
+### TAS movie files
+
+#### `tas_import_bk2`
+
+Import a BizHawk .bk2 (or a Mesen .bk2) as a new TAS session: checks the ROM SHA-1, applies the stored sync settings, restarts the console and hooks the input in (read-only by default). Reset/Power console events inside the movie and foreign start states are not replayed (reported as warnings). frameOffset shifts the input (positive inserts empty frames at the start, negative drops frames) to fine tune the sync with another emulator.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | yes | BK2 file |
+| `requireRomMatch` | boolean |  | Reject a movie made for another ROM (default true) |
+| `frameOffset` | integer |  | Shift the input by this many frames |
+| `sync` | object |  | Sync settings overrides applied over the movie's own (same keys as tas_new sync). A foreign BK2 has none, so this is how to try ramPowerOnState=allOnes\|random. |
+| `readOnly` | boolean |  | Start in read-only mode (default true) |
+| `greenzoneInterval` | integer |  | Frames between greenzone states (default 60) |
+| `maxGreenzoneStates` | integer |  | Greenzone size limit (default 300) |
+
+#### `tas_export_bk2`
+
+Write the movie as a BizHawk .bk2 (zip with Header.txt, Input Log.txt, Comments.txt, Subtitles.txt, SyncSettings.json plus a Mesen.json entry with the sync settings, markers, checkpoints and lag flags). The input log uses the standard BK2 SNES layout; TASVideos accepts BizHawk/lsnes for SNES, so a Mesen2 movie is best-effort for other emulators and must be re-synced there.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | yes | Output file (results folder or absolute) |
+| `includeLag` | boolean |  | Store the lag flags (default true) |
+| `includeStartState` | boolean |  | For state-start movies, embed the start state (default true) |
+
+#### `tas_import_input`
+
+Import a recording made by record_input (mesen-mcp-input/1) as a new TAS session. A recording that started from a state needs that state file.
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | yes | Recording file |
+| `requireRomMatch` | boolean |  | Reject a recording made on another ROM (default true) |
+| `readOnly` | boolean |  | Start in read-only mode (default true) |
+| `greenzoneInterval` | integer |  | Frames between greenzone states (default 60) |
+| `maxGreenzoneStates` | integer |  | Greenzone size limit (default 300) |
+
+#### `tas_import_msm`
+
+Import a native Mesen movie (.msm) as a new TAS session (input, ROM identity, power-on RAM state and an embedded start state when present).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | yes | Movie file |
+| `requireRomMatch` | boolean |  | Reject a movie made for another ROM (default true) |
+| `readOnly` | boolean |  | Start in read-only mode (default true) |
+| `greenzoneInterval` | integer |  | Frames between greenzone states (default 60) |
+| `maxGreenzoneStates` | integer |  | Greenzone size limit (default 300) |
+
+#### `tas_export_msm`
+
+Write the movie as a native Mesen movie (.msm): restarts the console at the movie start, records with the core's movie recorder while the movie plays, and stops at the end. Leaves the session at the end of the movie (the recorded movie contains a start state).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | yes | Output file (results folder or absolute) |
+
+#### `tas_play_msm`
+
+Play a native Mesen movie (.msm) with the core's own movie player for the given number of frames (no TAS session may be active: it would also feed the controllers).
+
+| Parameter | Type | Required | Description |
+|---|---|---|---|
+| `path` | string | yes | Movie file |
+| `frames` | integer |  | Frames to run (default 60) |
+| `stop` | boolean |  | Stop the movie afterwards (default true) |
+| `timeoutMs` | integer |  | Timeout |
 
 ### Save states
 
