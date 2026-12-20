@@ -44,6 +44,10 @@ Build: compile the native core (`msbuild Mesen.sln -m -p:Configuration=Release -
 
 The MCP server can build TAS movies on the fly (`tas_*` tools: record, edit, branch, search, import/export BizHawk `.bk2` and Mesen movies); see [MCP_README.md](MCP_README.md). In the desktop app, **Tools > Movies > TAS Player** replays a `.bk2` (BizHawk, or exported by the MCP server) or a native `.mmo`/`.msm` movie from power-on in the running SNES game, with pause, frame advance, a frame counter, a lag-frame counter and the current input, and warns when the loaded ROM's SHA-1 differs from the movie's. A piano-roll editor is not included yet.
 
+## GaiaMesen: releases
+
+Each version tag publishes one GitHub release with the desktop emulator (Windows, Linux AppImage/binary, macOS) and the headless MCP server (`GaiaMesen-MCP-<version>-<rid>.zip`) built from the same commit. The version is `mcp-version.txt`; to release, bump it if needed, commit, then `git tag v<version> && git push origin v<version>` (a suffix such as `v0.7.0-rc1` makes a prerelease). Details: "Releasing" in [MCP_README.md](MCP_README.md). The macOS builds are not signed.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md)

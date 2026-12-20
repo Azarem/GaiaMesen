@@ -4,7 +4,7 @@
 > Tool names, parameters and result shapes are unchanged. What differs from mesen2-mcp: the host targets
 > **.NET 10** (like MesenCE), and every host runs in its own **instance folder** so several agents can run
 > servers on the same machine side by side (see [Running several hosts](#running-several-hosts-per-agent-isolation)).
-> Download/release instructions below still describe the mesen2-mcp release zips; for GaiaMesen, build from source.
+> Releases: `GaiaMesen-MCP-<version>-<rid>.zip` on the [GaiaMesen releases page](https://github.com/Azarem/GaiaMesen/releases) (each zip holds a `gaiamesen-mcp` folder). The examples below still use `mesen2-mcp` as the server and folder name; any name works.
 
 A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets an AI client drive the [Mesen2](https://github.com/SourMesen/Mesen2) emulator and its debugger. It runs headless, talks JSON-RPC over stdio, and exposes 80 tools: load ROMs, step the CPU, read and write memory, set breakpoints, trace execution, take screenshots, record and replay input, and run Lua scripts, all with frame-exact, scriptable control.
 
@@ -27,7 +27,7 @@ The server works with the systems Mesen2 emulates. The PPU, DMA, OAM and tilemap
 ## Quick start
 
 1. Install the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). On Linux and macOS also install SDL2.
-2. Download the zip for your platform from the [latest release](https://github.com/Azarem/mesen2-mcp/releases/latest) and extract it to a permanent folder.
+2. Download the zip for your platform from the [latest release](https://github.com/Azarem/GaiaMesen/releases/latest) (`GaiaMesen-MCP-<version>-<rid>.zip`) and extract it to a permanent folder.
 3. Add the server to your MCP client (Cursor shown; other clients are covered [below](#4-register-the-server-with-your-mcp-client)):
 
 ```json
@@ -57,8 +57,8 @@ No ROMs are included. Use only ROMs you are entitled to use.
 
 ### 2. Download
 
-1. Open the [latest release](https://github.com/Azarem/mesen2-mcp/releases/latest) (all versions: [Releases](https://github.com/Azarem/mesen2-mcp/releases)).
-2. Download the zip for your platform, for example `mesen2-mcp-win-x64.zip`, `mesen2-mcp-linux-x64.zip`, `mesen2-mcp-osx-arm64.zip`.
+1. Open the [latest release](https://github.com/Azarem/GaiaMesen/releases/latest) (all versions: [Releases](https://github.com/Azarem/GaiaMesen/releases)).
+2. Download the MCP zip for your platform, for example `GaiaMesen-MCP-<version>-win-x64.zip`, `...-linux-x64.zip`, `...-osx-arm64.zip`.
 3. Extract it to a **permanent** folder (your MCP client will point at it), not to Downloads or a temp folder:
 
 | OS | Suggested folder |
@@ -221,13 +221,39 @@ On Windows run steps 2 and 3 in PowerShell (the commands work as written; Git Ba
 
 ## Releasing (maintainers)
 
-The version lives in one place, the `mcp-version.txt` file at the repo root (it becomes the host's assembly version and the `serverVersion` the tools report). The workflow `.github/workflows/build.yml`:
+GaiaMesen ships one release per version tag: the desktop emulator and the headless MCP server of the same commit, in one GitHub release.
 
-1. builds the native core and the .NET host on Windows x64, Linux x64/arm64 and macOS x64/arm64 for every push to `master` and every pull request,
-2. verifies the published folder (`tools/verify_release.py`) and smoke-tests the server over stdio, including that it reports the version in `mcp-version.txt` it was built from (`tools/mcp_smoke_test.py`),
-3. on a push to `master`, when `mcp-version.txt` has no release yet, creates the tag `v<version>` and a GitHub release with one zip per platform (`mesen2-mcp-<rid>.zip`) and `SHA256SUMS.txt`.
+**Version.** `mcp-version.txt` at the repo root is the release version. It is compiled into `Mesen.dll` and `MesenMcpHost` and reported by both as the MCP `serverInfo.version` / `serverVersion`. The tag must be `v<mcp-version.txt>`, optionally with a suffix (`v0.7.0-rc1`). The emulator's own version (About window, settings, `get_capabilities.mesenVersion`) stays MesenCE's 2.x number, so upstream version checks and settings migration are unchanged.
 
-To publish: edit `mcp-version.txt`, commit, push to `master`.
+**Cut a release.**
+
+```text
+(edit mcp-version.txt if the version changes, commit, push)
+git tag v0.7.0
+git push origin v0.7.0
+```
+
+A tag with a suffix (`v0.7.0-rc1`) makes a prerelease. **Actions > Release > Run workflow** with a tag builds the same thing into a draft release (on the commit it runs on; publishing the draft creates the tag).
+
+**What runs.** `.github/workflows/release.yml`, on a `v*` tag push or a manual run:
+
+1. `version`: checks the tag against `mcp-version.txt` (fails early on a mismatch).
+2. `desktop` and `mcp`: call `build.yml` and `mcp.yml` (`workflow_call`), so a release builds exactly what CI builds, Intel macOS included (branch pushes skip Intel macOS; tag pushes and manual runs build it). The MCP job also runs the smoke test and the ROM-free pytest suite. Branch pushes still run those two workflows on their own; tag pushes run them only through the release.
+3. `release` (the only job with `contents: write`): downloads every artifact, names the assets with `tools/release_assets.py`, writes `SHA256SUMS.txt` and runs `gh release create` with generated notes.
+
+**Assets.**
+
+| Asset | From |
+|---|---|
+| `GaiaMesen-<version>-win-x64-aot.zip` | Windows Native AOT build (no .NET needed) |
+| `GaiaMesen-<version>-win-x64.zip` | Windows single-file build (needs the .NET 10 Desktop Runtime) |
+| `GaiaMesen-<version>-linux-{x64,arm64}.AppImage` | AppImages |
+| `GaiaMesen-<version>-linux-{x64,arm64}-aot.zip` | Linux Native AOT single binary |
+| `GaiaMesen-<version>-macos-{arm64,x64}.zip` | macOS Native AOT `Mesen.app` (**unsigned**: the fork has no signing certificate; right-click > Open the first time, or `xattr -dr com.apple.quarantine Mesen.app`) |
+| `GaiaMesen-MCP-<version>-<rid>.zip` | Headless MCP server for `win-x64`, `linux-x64`, `linux-arm64`, `osx-arm64`, `osx-x64` (framework-dependent, .NET 10) |
+| `SHA256SUMS.txt` | Checksums of all of the above |
+
+The JIT Linux (gcc/clang) and macOS (clang) builds stay CI artifacts only. A missing asset fails the release job before anything is published.
 
 ## Startup flags
 

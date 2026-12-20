@@ -1,0 +1,125 @@
+name: Release
+
+# One GitHub release per version tag, with the desktop emulator and the headless MCP server of the same commit:
+#
+#   git tag v0.7.0 && git push origin v0.7.0          (v0.7.0-rc1 and other suffixes make a prerelease)
+#
+# The tag's version (without the "v" and any "-suffix") must equal mcp-version.txt, which is the version the MCP
+# server reports (serverInfo.version / get_capabilities.serverVersion, in Mesen.dll and MesenMcpHost). The emulator
+# keeps MesenCE's own version number (2.x) in its About window.
+#
+# A manual run (Actions > Release > Run workflow) builds the same assets into a draft release for the tag it is given,
+# created on the commit it runs on when the tag does not exist yet; publishing the draft creates the tag.
+#
+# Both build workflows run as called workflows (workflow_call), so the release uses exactly their jobs, and Intel macOS
+# is included (it is built on tag pushes and manual runs).
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v0.7.0-rc1 (version must match mcp-version.txt)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - id: v
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag '$TAG' must look like v1.2.3 or v1.2.3-rc1"
+            exit 1
+          fi
+          base="${BASH_REMATCH[1]}"
+          file=$(tr -d '[:space:]' < mcp-version.txt)
+          if [ "$base" != "$file" ]; then
+            echo "::error file=mcp-version.txt::tag $TAG is version $base but mcp-version.txt holds $file; bump mcp-version.txt (or tag v$file)"
+            exit 1
+          fi
+          prerelease=false
+          [ -n "${BASH_REMATCH[2]}" ] && prerelease=true
+          {
+            echo "tag=$TAG"
+            echo "version=${TAG#v}"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release $TAG (prerelease: $prerelease)"
+
+  desktop:
+    needs: version
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+
+  mcp:
+    needs: version
+    uses: ./.github/workflows/mcp.yml
+
+  release:
+    needs: [version, desktop, mcp]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v7
+        with:
+          path: artifacts
+
+      - name: Name the assets
+        run: python3 tools/release_assets.py artifacts "$VERSION" release && cat release/SHA256SUMS.txt
+
+      - name: Release notes
+        run: |
+          cat > notes.md <<EOF
+          **Desktop emulator** (MesenCE with the MCP server and the TAS Player built in; run \`Mesen --mcp-server\` for MCP over stdio):
+
+          | Platform | File |
+          |---|---|
+          | Windows x64 | \`GaiaMesen-$VERSION-win-x64-aot.zip\` (no .NET needed) or \`GaiaMesen-$VERSION-win-x64.zip\` (needs the .NET 10 Desktop Runtime) |
+          | Linux x64 / ARM64 | \`GaiaMesen-$VERSION-linux-x64.AppImage\`, \`GaiaMesen-$VERSION-linux-arm64.AppImage\`, or the single binary in \`GaiaMesen-$VERSION-linux-*-aot.zip\` |
+          | macOS Apple Silicon / Intel | \`GaiaMesen-$VERSION-macos-arm64.zip\`, \`GaiaMesen-$VERSION-macos-x64.zip\` |
+
+          **Headless MCP server**: \`GaiaMesen-MCP-$VERSION-<rid>.zip\`, framework-dependent (needs the .NET 10 runtime; SDL2 on Linux and macOS). See MCP_README.md for setup.
+
+          The macOS builds are **not signed**: right-click Mesen.app > Open the first time, or run \`xattr -dr com.apple.quarantine Mesen.app\`.
+
+          Checksums: \`SHA256SUMS.txt\`. MCP server version: $VERSION (mcp-version.txt).
+          EOF
+
+      - name: Create the release
+        env:
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          args=(--title "GaiaMesen $TAG" --notes-file notes.md --generate-notes)
+          [ "$PRERELEASE" = "true" ] && args+=(--prerelease)
+          if [ "$MANUAL" = "true" ]; then
+            args+=(--draft --target "$GITHUB_SHA")
+          else
+            args+=(--verify-tag)
+          fi
+          gh release create "$TAG" release/* "${args[@]}"
