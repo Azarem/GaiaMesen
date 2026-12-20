@@ -276,7 +276,7 @@ Several agents can each start their own server on the same machine, at the same 
 `set_breakpoints` takes a list of `{callbackType (read|write|exec, comma list), startAddress, endAddress, memType, condition, action, maxLogged, name}`.
 
 - `action: "break"` (default) is a native breakpoint that halts emulation. Its `condition` is checked with the native expression evaluator (a bad one fails with `invalid_condition`).
-- `action: "count"` and `"log"` never halt. They run as a hidden Lua script, so their conditions use this subset of the Mesen syntax: `value`, `oldvalue`, `address`, `pc`, `a`, `x`, `y`, `sp`, `d`, `k`, `dbr`, `ps`, `frame`, `[addr]`, `{addr}` and `&& || ! != ^ /`. `action: "halt"` is accepted as an alias of `break`. Read the counts and logged rows with `get_breakpoint_hits`.
+- `action: "count"` and `"log"` never halt. They run as a hidden Lua script, so their conditions use this subset of the Mesen syntax: `value`, `oldvalue`, `address`, `pc`, `a`, `x`, `y`, `sp`, `d`, `k`, `dbr`, `ps`, `frame`, `[addr]`, `{addr}` and `&& || ! != ^ /`. `action: "halt"` is accepted as an alias of `break`. Read the counts and logged rows with `get_breakpoint_hits`. The counts include every hit up to the moment the stepping tool stopped (they are also published on the debugger break that ends `advance_frame` and the other stepping tools, not only at the end of each frame).
 - **Addresses in hits.** A breakpoint on the CPU type (`memType: "snesMemory"`, the default) reports the address the code used, bank alias included: `$00:82F8` and `$80:82F8` are different breakpoints, and a WRAM write by code running with DBR `$81` is reported as `0x8109EC`. Each hit row therefore also carries `memType`, `absType`/`absOffset` and `wramOffset`, `prgOffset`, `sramOffset` (and `pcPrgOffset`, `pcWramOffset` for the pc). To avoid aliases altogether, break on `snesPrgRom` (offsets in the ROM file) or `snesWorkRam` (offsets in WRAM). In Lua callbacks use `kit.wramOffset(addr)`.
 
 ## Lua scripting
@@ -377,7 +377,7 @@ load_rom {path: rebuilt, slot: "rebuilt"} ; compare_runs {inputFile: "run1.json"
 
 ## Tests and tooling
 
-All tests run against a real ROM and take `--host <MesenMcpHost.dll>` (use the Debug build while a client holds the Release DLLs):
+The script tests below run against a real ROM (except where noted) and take `--host <MesenMcpHost.dll>` (use the Debug build while a client holds the Release DLLs):
 
 | Command | Covers |
 |---|---|
@@ -392,6 +392,80 @@ All tests run against a real ROM and take `--host <MesenMcpHost.dll>` (use the D
 | `python tools/mcp_smoke_test.py dotnet <MesenMcpHost.dll>` | No ROM needed: starts the server, checks `initialize`, the version and the tool list, then `stop` (used by CI) |
 | `python tools/verify_release.py <dist> <rid>` | No ROM needed: checks a published folder for every file the server needs (used by CI) |
 | `python tools/gen_api_docs.py` | Regenerates the tool reference below from the live `tools/list` |
+| `python -m pytest` (in `tools/`) | The pytest suite: ROM-free tests on a generated test ROM, and Illusion of Gaia tests (see below) |
+| `python tools/harness_parity.py ...` | Runs scripts of an existing harness against two hosts in private copies of its tree and compares their output (see below) |
+
+### Testing with pytest
+
+`tools/gaiatest` is a small pytest library for writing tests that combine the MCP tools, TAS movies and assertions; `tools/tests` holds the suite.
+
+```text
+python -m venv .venv
+.venv\Scripts\python -m pip install pytest          (Linux/macOS: .venv/bin/python)
+cd tools
+..\.venv\Scripts\python -m pytest                  all tests (Illusion of Gaia tests skip without the ROM)
+..\.venv\Scripts\python -m pytest -m "not iog"     ROM-free tests only (what CI runs)
+..\.venv\Scripts\python -m pytest -m "not slow" -x  quick run, stop at the first failure
+```
+
+Options (each also an environment variable):
+
+| Option | Variable | Default |
+|---|---|---|
+| `--mcp-host` | `GAIAMESEN_MCP_HOST` | `McpHost/bin/Release/net10.0/MesenMcpHost.dll` of this repo; `Mesen.exe` works too (started with `--mcp-server`) |
+| `--iog-rom` | `GAIAMESEN_IOG_ROM` | `C:\Work\gaia-iog-baserom\rebuilt\Illusion of Gaia.smc` (the baserom root is `GAIAMESEN_IOG_BASEROM`) |
+| `--iog-labels`, `--iog-states`, `--iog-bk2` | `GAIAMESEN_IOG_LABELS`, `..._STATES`, `..._BK2` | `artifacts/labels/iog-original.mlb`, `rebuilt/states`, `rebuilt/lehulk-illusionofgaia.bk2` of the baserom (read only) |
+| `--keep-instances` | | keep the hosts' instance folders (screenshots, TAS sessions) after the run |
+
+Library layout:
+
+| Module | Contents |
+|---|---|
+| `gaiatest/client.py` | `Mesen`, the stdio client. Same API as the baserom harness's `mcp_client.py` (`call`, `raw`, `try_call`, `tools`, `run_script_checked`, `mem`/`u8`/`u16`/`poke`/`shot`, `close`), so harness code runs unchanged; adds `instance_dir`, `results_dir`, `lib_dirs` and `.exe` hosts |
+| `gaiatest/asserts.py` | Assertions whose failure message says what, where and at which frame: `assert_u8`/`assert_u16`/`assert_bytes`, `memory_change(...)` + `assert_changed(by=, to=)`/`assert_unchanged()`, `advance_to_frame`, `assert_reaches(addr, value, within=N)` (run_until), `assert_lua_condition`, `counting_breakpoint` + `assert_breakpoint_hit(count=/at_least=/at_most=)`, `script_result`/`assert_script_result`, `screenshot_hash`/`assert_screenshot_hash` (hash of the decoded pixels, not the PNG bytes), `assert_tas_deterministic` (tas_verify, two or more replays hash the same), `assert_tas_matches_checkpoints`, `assert_tas_input(frame, buttons)` |
+| `gaiatest/testrom.py` | A 32 KB SNES test ROM built in code (nothing binary is committed): frame counter at `$0010`, joypad 1 mirror at `$0012`, lag switch at `$0014`, A-press counter at `$0015` |
+| `gaiatest/iog.py` | Illusion of Gaia addresses (sceneNext `$0642`, sceneCurrent `$0644`, banner `$00B4`, player position), state names, `quick_warp`, `wait_banner` |
+| `gaiatest/plugin.py` | Options, markers (`iog`, `slow`) and fixtures: `mesen` (a fresh host with its own instance folder), `start_mesen` (factory for several hosts), `test_rom`/`test_game`, `iog_paths`/`iog_game` (ROM loaded and checked, labels loaded), `load_state(m, name)`, `iog_bk2`, `movie` (TAS helper: `new`, `import_bk2`, `step`, `timeline([(frames, buttons), ...])`, `play`, `seek`, `status`, `export_bk2`) |
+
+Every `mesen` fixture is its own host process with its own instance folder under pytest's temporary directory, so tests never share emulator state and the suite can run while agents use MCP on the same machine. Tests that need the ROM are marked `iog` and skip cleanly when it is missing.
+
+A test, for example:
+
+```python
+from gaiatest import asserts as A, iog
+
+def test_edwards_castle(iog_game, load_state):
+    load_state(iog_game, iog.STATE_S01R)
+    A.counting_breakpoint(iog_game, "scene", iog.SCENE_CURRENT, kind="write", mem_type="snesWorkRam", log=True)
+    iog_game.poke(iog.SCENE_NEXT, iog.SCENE_EDWARDS_CASTLE)
+    A.assert_reaches(iog_game, iog.SCENE_CURRENT, iog.SCENE_EDWARDS_CASTLE, within=300, size=2)
+    A.assert_breakpoint_hit(iog_game, "scene", at_least=1)
+
+def test_authored_movie(test_game, movie):
+    movie.new(start="power")
+    movie.timeline([(10, []), (5, ["a"]), (3, [])])
+    A.assert_tas_input(test_game, 10, ["a"])
+    A.assert_tas_deterministic(test_game, checkpoint_every=10)
+```
+
+The suite (`tools/tests`):
+
+| File | Tests |
+|---|---|
+| `test_testrom.py` (ROM-free, CI) | test ROM header; BK2 row helpers; tool list; errors without a ROM; one instance folder per host; frame counter; `set_input` reaching WRAM; `assert_reaches` and its failure message; `write_memory`/`assert_bytes`; exec breakpoint count = NMIs; logging write breakpoint (count = logged rows); script result; Lua error reported; screenshot pixel hash reproducible across hosts; a TAS timeline authored with `tas_step` drives the game and replays from frame 0; `tas_verify` with 3 replays; lag frames in `tas_lag_log`; BK2 export imported in a second host (same input hash, checkpoints match) |
+| `test_iog.py` (needs the ROM) | Edward's Castle quick warp (`$0642`/`$0644`, logging write breakpoint, same WRAM and picture in two hosts); one `NmiHandler` hit per frame (label, PRG ROM breakpoint); a Lua script reads the same RAM as `read_memory`; walking from S01r (wall east, open west and north); a movie authored on the fly from the title state reaches the school (scene `$08`), replays deterministically, and its BK2 export replays to the same scene in another host; the lehulk BizHawk run (383,225 frames) boots with plausible lag, reaches the intro and two replays to frame 1500 hash the same (`slow`) |
+
+### Harness parity
+
+`tools/harness_parity.py` runs scripts of an existing harness (by default the layout of `gaia-iog-baserom`) against two hosts and compares what they produce. It never runs the harness in place: it copies the tree (ROMs, states, labels, kit, harness; not `raw/`) once per host, points the copy's `mcp_client.py` at that host, runs every command twice per host, and compares exit codes, stdout and every file the run created (JSON value by value after removing timings, paths and versions; PNGs by decoded pixels). A difference that also shows between two runs on one host is reported as scenario noise; the rest is listed as host-only.
+
+```text
+python tools/harness_parity.py --src C:\Work\gaia-iog-baserom --commands tools/parity_commands.txt ^
+    --host gaia=McpHost\bin\Release\net10.0\MesenMcpHost.dll ^
+    --host mcp2=C:\Work\mesen2-mcp\McpHost\bin\Release\net8.0\MesenMcpHost.dll --out %TEMP%\parity
+```
+
+`tools/parity_commands.txt` is the sample used for GaiaMesen (13 scripts: state validity, phase 0 matrix, B2 tiles, flag census, B1 screenshots, C3 boot/reset, E4 sampling, FR10 bot leg, W1-a census, TS-D2/TS-C2/TS-U3/TS-T5 drivers). Results go to `report.md` / `report.json` in `--out`; `--from-report` rebuilds the report without running anything.
 
 The `self_test` tool checks the Lua and emulator features scripts rely on (memory callbacks, `emu.setInput`, Lua save states, log harvest, stepping, state files, breakpoints, CDL, sandbox, screen buffer) and restores the emulator state afterwards.
 

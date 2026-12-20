@@ -1,0 +1,14 @@
+# Harness sample for tools/harness_parity.py (run from mesen2-results/harness). <id> | <timeout s> | <args>
+h1_state      | 300 | h1_state.py
+phase0        | 600 | phase0_matrix.py
+b2_tiles      | 300 | scenario_b2_special_tiles.py --tag O --rom "../../../../rebuilt/Illusion of Gaia.smc"
+census_ident  | 600 | flag_census.py identity helpers
+b1_shots      | 300 | scenario_b1_shots.py --scenes 1,21 --tag O
+c3_boot       | 600 | scenario_c3.py --only cold_a,cold_b,soft_ctl
+e4_sample     | 600 | e4_run.py sample dream_noflag
+fr10_leg1     | 600 | fr10.py run leg1
+w1a_census    | 900 | w1a_session.py --only n02_bot
+tas_d2_valid  | 300 | tas_d2.py valid orig_S10_combat-room-will 0C
+tas_c2_one    | 600 | tas_c2.py one ../../../../rebuilt/states/orig_S01r_south-cape-ready.mss 01
+tas_u3_a1     | 900 | tas_u3.py lua orig_TSU3_s10_items 0C ../../../tas-research/notes/TS-U3_a1.lua
+tas_t5_valid  | 300 | tas_t5.py valid orig_S01r_south-cape-ready 01

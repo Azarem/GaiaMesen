@@ -386,7 +386,11 @@ namespace Mesen.Mcp
 			sb.Append("    emu.log(string.format('").Append(BpRowPrefix).Append("{\"id\":%d,\"frame\":%d,\"kind\":\"%s\",\"address\":%d,\"value\":%d,\"pc\":%d,\"a\":%d,\"x\":%d,\"y\":%d,\"sp\":%d,\"d\":%d,\"k\":%d,\"dbr\":%d,\"ps\":%d}', ")
 			  .Append("id, BASE + FRAME, kind, address, value or 0, r.pc, r.a, r.x, r.y, r.sp, r.d, r.k, r.dbr, r.ps)) end\n");
 			sb.Append("end\n");
-			sb.Append("emu.addEventCallback(function() FRAME = FRAME + 1 if DIRTY then DIRTY = false emu.mcp.result({ counts = COUNTS, logged = LOGGED, frame = BASE + FRAME }) end end, emu.eventType.endFrame)\n");
+			sb.Append("local function publish() if DIRTY then DIRTY = false emu.mcp.result({ counts = COUNTS, logged = LOGGED, frame = BASE + FRAME }) end end\n");
+			sb.Append("emu.addEventCallback(function() FRAME = FRAME + 1 publish() end, emu.eventType.endFrame)\n");
+			//Stepping tools stop on a debugger break, which can come after the last endFrame of the run (an NMI handler runs
+			//between the end of the frame and the break): publish there too, or get_breakpoint_hits misses those hits.
+			sb.Append("emu.addEventCallback(publish, emu.eventType.codeBreak)\n");
 
 			foreach(LuaBreakpointSpec bp in _luaBreakpoints) {
 				MemoryType memType = ResolveMemoryType(bp.MemType, cpu);

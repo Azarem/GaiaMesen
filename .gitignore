@@ -190,3 +190,6 @@ packages/*
 
 TestHelper/*
 UI/Dependencies.zip
+# Local Python environment and pytest cache (tools/gaiatest)
+.venv/
+.pytest_cache/
