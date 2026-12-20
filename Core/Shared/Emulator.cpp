@@ -17,6 +17,7 @@
 #include "Shared/EmulatorLock.h"
 #include "Shared/DebuggerRequest.h"
 #include "Shared/Movies/MovieManager.h"
+#include "Shared/Movies/TasInputProvider.h"
 #include "Shared/BatteryManager.h"
 #include "Shared/CheatManager.h"
 #include "Shared/SystemActionManager.h"
@@ -63,6 +64,7 @@ Emulator::Emulator()
 	  _gameServer(new GameServer(this)),
 	  _gameClient(new GameClient(this)),
 	  _rewindManager(new RewindManager(this)),
+	  _tasInput(new TasInputProvider(this)),
 	  _stats(new DebugStats())
 {
 	_paused = false;
@@ -85,6 +87,7 @@ Emulator::~Emulator()
 void Emulator::Initialize(bool enableShortcuts)
 {
 	_systemActionManager.reset(new SystemActionManager(this));
+	_notificationManager->RegisterNotificationListener(_tasInput);
 	if(enableShortcuts) {
 		_shortcutKeyHandler.reset(new ShortcutKeyHandler(this));
 		_notificationManager->RegisterNotificationListener(_shortcutKeyHandler);
