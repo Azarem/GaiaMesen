@@ -195,7 +195,8 @@ jobs:
             make_flags: "USE_AOT=true"
       fail-fast: false
     runs-on: ${{ matrix.platform.os }}
-    timeout-minutes: 45
+    # Intel: Homebrew has no bottles there, so sdl2 builds from source
+    timeout-minutes: ${{ matrix.platform.arch == 'x64' && 90 || 45 }}
 
     steps:
       - name: Checkout repo
@@ -213,14 +214,19 @@ jobs:
           # brew update and cleanup are what make this step take a long time on the macOS (Intel) runners
           HOMEBREW_NO_AUTO_UPDATE: 1
           HOMEBREW_NO_INSTALL_CLEANUP: 1
+          # No ccache on Intel: without bottles its dependencies build from source (40+ minutes) and can fail to
+          # download; the build does not need it (ccache is only a compiler wrapper put on PATH below)
+          PACKAGES: ${{ matrix.platform.arch == 'x64' && 'sdl2' || 'sdl2 ccache' }}
         run: |
-          brew install sdl2 ccache
+          brew install $PACKAGES
 
       - name: Get brew prefix
+        if: matrix.platform.arch != 'x64'
         run: |
           echo "brewPrefix=$(brew --prefix)" >> "$GITHUB_ENV"
 
       - name: Setup CCache
+        if: matrix.platform.arch != 'x64'
         uses: ./.github/actions/setup-ccache-action
         with:
           ccache-path: '${{ env.brewPrefix }}/opt/ccache/libexec'

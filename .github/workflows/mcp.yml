@@ -42,7 +42,7 @@ jobs:
             {"rid":"linux-arm64","os":"ubuntu-22.04-arm","lib":"MesenCore.so"},
             {"rid":"osx-arm64","os":"macos-15","lib":"MesenCore.dylib","timeout":45}'
           if [ "$WITH_INTEL" = "true" ]; then
-            entries="$entries"',{"rid":"osx-x64","os":"macos-15-intel","lib":"MesenCore.dylib","timeout":45}'
+            entries="$entries"',{"rid":"osx-x64","os":"macos-15-intel","lib":"MesenCore.dylib","timeout":90}'
           fi
           echo "matrix={\"include\":[$(echo "$entries" | tr -d '\n ')]}" >> "$GITHUB_OUTPUT"
 
