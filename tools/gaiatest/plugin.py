@@ -1,6 +1,6 @@
 """pytest plugin: options, markers and fixtures for MCP + TAS tests.
 
-Enable it with `pytest_plugins = ["gaiatest.plugin"]` in a conftest.py (tools/tests/conftest.py does).
+Enabled with `-p gaiatest.plugin` in tools/pytest.ini, so its options are known when pytest parses the command line.
 
 Options (or environment variables):
     --mcp-host / GAIAMESEN_MCP_HOST      MesenMcpHost.dll or Mesen.exe (default: this repo's Release McpHost)

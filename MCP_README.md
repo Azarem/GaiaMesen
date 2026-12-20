@@ -417,6 +417,8 @@ Options (each also an environment variable):
 | `--iog-labels`, `--iog-states`, `--iog-bk2` | `GAIAMESEN_IOG_LABELS`, `..._STATES`, `..._BK2` | `artifacts/labels/iog-original.mlb`, `rebuilt/states`, `rebuilt/lehulk-illusionofgaia.bk2` of the baserom (read only) |
 | `--keep-instances` | | keep the hosts' instance folders (screenshots, TAS sessions) after the run |
 
+Give option values in the `--option=value` form (`--mcp-host=C:\path\MesenMcpHost.dll`): with a separate value pytest takes an existing path for a test path and looks for its configuration next to it.
+
 Library layout:
 
 | Module | Contents |
