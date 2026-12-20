@@ -40,6 +40,10 @@ Every server process gets its own instance folder, so several agents can run ser
 
 Build: compile the native core (`msbuild Mesen.sln -m -p:Configuration=Release -p:Platform=x64 -t:InteropDLL`), then `dotnet build McpHost/McpHost.csproj -c Release`. Docs: [MCP_README.md](MCP_README.md) (setup, flags, isolation, full tool reference), [MCP_MIGRATION.md](MCP_MIGRATION.md) (porting notes) and [MCP_TOOLS_CONTRACT.md](MCP_TOOLS_CONTRACT.md). Tests live in `tools/` (`mcp_smoke_test.py`, `mcp_isolation_test.py` and the ROM tests).
 
+## GaiaMesen: TAS
+
+The MCP server can build TAS movies on the fly (`tas_*` tools: record, edit, branch, search, import/export BizHawk `.bk2` and Mesen movies); see [MCP_README.md](MCP_README.md). In the desktop app, **Tools > Movies > TAS Player** replays a `.bk2` (BizHawk, or exported by the MCP server) or a native `.mmo`/`.msm` movie from power-on in the running SNES game, with pause, frame advance, a frame counter, a lag-frame counter and the current input, and warns when the loaded ROM's SHA-1 differs from the movie's. A piano-roll editor is not included yet.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md)
