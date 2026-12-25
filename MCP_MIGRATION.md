@@ -43,7 +43,7 @@ Alternate (UI executable path):
   - `--mcp-instance-dir=<dir>` this host's private instance folder (its Mesen home: settings snapshot, saves, save states, CDL, Lua data, slot states, temp files). Default: a new unique folder under `<temp>/GaiaMesen-mcp/`. A folder already used by a running host is refused (exit code 3). See [Running several hosts](MCP_README.md#running-several-hosts-per-agent-isolation).
   - `--mcp-lib-dir=<dir>[;<dir>...]` extra folders with Lua kit modules and recipes (repeatable; searched after the server's own `lua/lib` next to the host, else `tools/lua/lib`)
 
-The complete tool reference (all 80 tools with parameters) is in [MCP_README.md](MCP_README.md#tool-reference); the behaviour of the extensions is in [MCP_TOOLS_CONTRACT.md](MCP_TOOLS_CONTRACT.md).
+The complete tool reference (all 109 tools with parameters) is in [MCP_README.md](MCP_README.md#tool-reference); the behaviour of the extensions is in [MCP_TOOLS_CONTRACT.md](MCP_TOOLS_CONTRACT.md).
 
 ## Compatibility Matrix (Legacy -> C#)
 

@@ -6,9 +6,9 @@
 > servers on the same machine side by side (see [Running several hosts](#running-several-hosts-per-agent-isolation)).
 > Releases: `GaiaMesen-MCP-<version>-<rid>.zip` on the [GaiaMesen releases page](https://github.com/GaiaLabsDev/GaiaMesen/releases) (each zip holds a `gaiamesen-mcp` folder). The examples below use `gaiamesen-mcp` as the server and folder name; any name works.
 
-A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets an AI client drive the [Mesen2](https://github.com/SourMesen/Mesen2) emulator and its debugger. It runs headless, talks JSON-RPC over stdio, and exposes 80 tools: load ROMs, step the CPU, read and write memory, set breakpoints, trace execution, take screenshots, record and replay input, and run Lua scripts, all with frame-exact, scriptable control.
+A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets an AI client drive the Mesen emulator and its debugger. It runs headless, talks JSON-RPC over stdio, and exposes 109 tools: load ROMs, step the CPU, read and write memory, set breakpoints, trace execution, take screenshots, record and replay input, and run Lua scripts, all with frame-exact, scriptable control.
 
-It is a fork of Mesen2 that keeps the emulation core and adds the server on top. The server is a regular **.NET 10** application (`dotnet MesenMcpHost.dll`); there is no installer and no desktop UI to open.
+GaiaMesen is a fork of [MesenCE](https://github.com/nesdev-org/MesenCE), the community edition of [Mesen2](https://github.com/SourMesen/Mesen2): it keeps the emulator and its desktop UI unchanged and adds the server on top. The server is a regular **.NET 10** application (`dotnet MesenMcpHost.dll`); the server needs no installer and opens no window.
 
 ## Features
 
@@ -22,7 +22,7 @@ It is a fork of Mesen2 that keeps the emulation core and adds the server on top.
 - **Compare:** two ROMs in two slots, replaying the same input and reporting the first divergence (useful for ROM hacks and rebuilds).
 - **Stay safe:** save states and recordings are bound to the ROM they were made with, output files are sandboxed to a results folder, and a built-in `self_test` verifies the setup.
 
-The server works with the systems Mesen2 emulates. The PPU, DMA, OAM and tilemap tools are written for the SNES, and most of the testing was done there; the memory, CPU, breakpoint, trace and scripting tools are generic.
+The server works with the systems Mesen emulates. The PPU, DMA, OAM and tilemap tools are written for the SNES, and most of the testing was done there; the memory, CPU, breakpoint, trace and scripting tools are generic.
 
 ## Quick start
 
@@ -1639,11 +1639,11 @@ Choose which server events are sent as notifications/mesen/event. Types and payl
 
 ## Credits and license
 
-This project is a fork of [Mesen2](https://github.com/SourMesen/Mesen2) by Sour (SourMesen). The emulation core and debugger are Mesen2's; the MCP server (`UI/Mcp`, `McpHost`, `tools`) is added on top. Thanks to everyone who contributed to Mesen2.
+GaiaMesen is a fork of [MesenCE](https://github.com/nesdev-org/MesenCE), the community-maintained continuation of [Mesen2](https://github.com/SourMesen/Mesen2) by Sour (SourMesen). The emulation core, debugger and desktop UI are MesenCE's; the MCP server (`UI/Mcp`, `McpHost`, `tools`) is added on top. Thanks to everyone who contributed to Mesen2 and MesenCE.
 
 Mesen is available under the GPL V3 license. Full text here: <http://www.gnu.org/licenses/gpl-3.0.en.html>
 
-Copyright (C) 2014-2025 Sour
+Copyright (C) 2014-2026 Sour, 2026 contributors
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by

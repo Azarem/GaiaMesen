@@ -31,7 +31,7 @@ See [COMPILING.md](COMPILING.md)
 
 ## GaiaMesen: MCP server
 
-GaiaMesen adds an optional, headless [Model Context Protocol](https://modelcontextprotocol.io) server (about 80 tools for loading ROMs, stepping, memory, breakpoints, traces, screenshots, input and Lua scripting) for AI-driven reverse engineering. The desktop UI is unchanged; the server only runs when started explicitly:
+GaiaMesen adds an optional, headless [Model Context Protocol](https://modelcontextprotocol.io) server (109 tools for loading ROMs, stepping, memory, breakpoints, traces, screenshots, input and Lua scripting) for AI-driven reverse engineering. The desktop UI is unchanged; the server only runs when started explicitly:
 
 * `dotnet McpHost/bin/Release/net10.0/MesenMcpHost.dll [flags]` (preferred), or
 * `Mesen --mcp-server [flags]`.
