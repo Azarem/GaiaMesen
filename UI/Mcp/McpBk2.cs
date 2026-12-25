@@ -75,7 +75,7 @@ namespace Mesen.Mcp
 			StringBuilder header = new StringBuilder();
 			header.Append("MovieVersion BizHawk v2.0.0\n");
 			header.Append($"Author {movie.Author}\n");
-			header.Append("Core Mesen2-MCP\n");
+			header.Append("Core GaiaMesen-MCP\n");
 			header.Append($"Platform {movie.Platform}\n");
 			header.Append($"GameName {(movie.RomName.Length > 0 ? Path.GetFileNameWithoutExtension(movie.RomName) : movie.Name)}\n");
 			header.Append($"SHA1 {movie.RomSha1.ToUpperInvariant()}\n");
@@ -190,7 +190,7 @@ namespace Mesen.Mcp
 				movie.Warnings.Add("The movie starts from a savestate/save RAM of another emulator; that data cannot be loaded here, so the movie is replayed from power-on and will probably not sync.");
 			}
 			string core = header.GetValueOrDefault("Core", "");
-			if(core.Length > 0 && !core.StartsWith("Mesen", StringComparison.OrdinalIgnoreCase)) {
+			if(core.Length > 0 && !core.StartsWith("Mesen", StringComparison.OrdinalIgnoreCase) && !core.StartsWith("GaiaMesen", StringComparison.OrdinalIgnoreCase)) {
 				movie.Warnings.Add($"The movie was made with the core '{core}'. Mesen2 is not cycle-identical to it, so the input may desync; if it does, try a different frame offset.");
 			}
 

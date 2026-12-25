@@ -4,7 +4,7 @@
 > Tool names, parameters and result shapes are unchanged. What differs from mesen2-mcp: the host targets
 > **.NET 10** (like MesenCE), and every host runs in its own **instance folder** so several agents can run
 > servers on the same machine side by side (see [Running several hosts](#running-several-hosts-per-agent-isolation)).
-> Releases: `GaiaMesen-MCP-<version>-<rid>.zip` on the [GaiaMesen releases page](https://github.com/GaiaLabsDev/GaiaMesen/releases) (each zip holds a `gaiamesen-mcp` folder). The examples below still use `mesen2-mcp` as the server and folder name; any name works.
+> Releases: `GaiaMesen-MCP-<version>-<rid>.zip` on the [GaiaMesen releases page](https://github.com/GaiaLabsDev/GaiaMesen/releases) (each zip holds a `gaiamesen-mcp` folder). The examples below use `gaiamesen-mcp` as the server and folder name; any name works.
 
 A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets an AI client drive the [Mesen2](https://github.com/SourMesen/Mesen2) emulator and its debugger. It runs headless, talks JSON-RPC over stdio, and exposes 80 tools: load ROMs, step the CPU, read and write memory, set breakpoints, trace execution, take screenshots, record and replay input, and run Lua scripts, all with frame-exact, scriptable control.
 
@@ -33,9 +33,9 @@ The server works with the systems Mesen2 emulates. The PPU, DMA, OAM and tilemap
 ```json
 {
   "mcpServers": {
-    "mesen2-mcp": {
+    "gaiamesen-mcp": {
       "command": "dotnet",
-      "args": ["C:/Tools/mesen2-mcp/MesenMcpHost.dll"]
+      "args": ["C:/Tools/gaiamesen-mcp/MesenMcpHost.dll"]
     }
   }
 }
@@ -63,16 +63,16 @@ No ROMs are included. Use only ROMs you are entitled to use.
 
 | OS | Suggested folder |
 |---|---|
-| Windows | `C:\Tools\mesen2-mcp` |
-| Linux | `~/.local/share/mesen2-mcp` |
-| macOS | `~/Library/Application Support/mesen2-mcp` or `~/mesen2-mcp` |
+| Windows | `C:\Tools\gaiamesen-mcp` |
+| Linux | `~/.local/share/gaiamesen-mcp` |
+| macOS | `~/Library/Application Support/gaiamesen-mcp` or `~/gaiamesen-mcp` |
 
 The zip holds a framework-dependent .NET 10 publish: `MesenMcpHost.dll` (the server), `Mesen.dll` (the emulator integration), the native core (`MesenCore.dll`, `.so` or `.dylib`), the Skia/HarfBuzz libraries, and `lua/lib/` (the Lua kit and recipes). You start the server with `dotnet MesenMcpHost.dll`; there is nothing to install and no installer to run. Each release also lists `SHA256SUMS.txt` to verify the downloads.
 
 Per-OS steps after extracting:
 
-- **Windows:** if SmartScreen or "blocked file" warnings appear, unblock the zip before extracting (right click, Properties, Unblock) or run `Get-ChildItem C:\Tools\mesen2-mcp -Recurse | Unblock-File` in PowerShell.
-- **macOS:** remove the download quarantine flag: `xattr -dr com.apple.quarantine ~/mesen2-mcp`.
+- **Windows:** if SmartScreen or "blocked file" warnings appear, unblock the zip before extracting (right click, Properties, Unblock) or run `Get-ChildItem C:\Tools\gaiamesen-mcp -Recurse | Unblock-File` in PowerShell.
+- **macOS:** remove the download quarantine flag: `xattr -dr com.apple.quarantine ~/gaiamesen-mcp`.
 - **Linux:** make sure SDL2 is installed (see Requirements). If the native libraries still fail to load, install `libfontconfig1` (needed by SkiaSharp).
 
 ### 3. Check that it starts
@@ -81,10 +81,10 @@ The server speaks JSON-RPC on stdin/stdout, so it simply waits for a client. Thi
 
 ```
 # Linux / macOS (bash, zsh)
-echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}' | dotnet ~/mesen2-mcp/MesenMcpHost.dll
+echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}' | dotnet ~/gaiamesen-mcp/MesenMcpHost.dll
 
 # Windows (PowerShell)
-'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}' | dotnet C:\Tools\mesen2-mcp\MesenMcpHost.dll
+'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"check","version":"1"}}}' | dotnet C:\Tools\gaiamesen-mcp\MesenMcpHost.dll
 ```
 
 Each server process runs in its own instance folder (a new folder under `<temp>/GaiaMesen-mcp/` unless `--mcp-instance-dir` is given) and never writes to the desktop Mesen home folder; native libraries are loaded from next to the host or from a shared read-only cache (`<temp>/GaiaMesen-mcp/.native/`). A ROM is not needed to start. Load one with the `load_rom` tool, or pass `--mcp-rom=<file>` in the client configuration.
@@ -98,9 +98,9 @@ Every client needs the same three things: the command `dotnet`, the **absolute**
 ```json
 {
   "mcpServers": {
-    "mesen2-mcp": {
+    "gaiamesen-mcp": {
       "command": "dotnet",
-      "args": ["C:/Tools/mesen2-mcp/MesenMcpHost.dll"]
+      "args": ["C:/Tools/gaiamesen-mcp/MesenMcpHost.dll"]
     }
   }
 }
@@ -111,8 +111,8 @@ Every client needs the same three things: the command `dotnet`, the **absolute**
 **Claude Code** (CLI):
 
 ```
-claude mcp add mesen2-mcp -- dotnet /home/me/.local/share/mesen2-mcp/MesenMcpHost.dll
-claude mcp add --scope project mesen2-mcp -- dotnet ./tools/mesen2-mcp/MesenMcpHost.dll
+claude mcp add gaiamesen-mcp -- dotnet /home/me/.local/share/gaiamesen-mcp/MesenMcpHost.dll
+claude mcp add --scope project gaiamesen-mcp -- dotnet ./tools/gaiamesen-mcp/MesenMcpHost.dll
 ```
 
 The second form stores the entry in the project's `.mcp.json` so the whole team shares it. Check it with `claude mcp list`.
@@ -122,10 +122,10 @@ The second form stores the entry in the project's `.mcp.json` so the whole team 
 ```json
 {
   "servers": {
-    "mesen2-mcp": {
+    "gaiamesen-mcp": {
       "type": "stdio",
       "command": "dotnet",
-      "args": ["C:/Tools/mesen2-mcp/MesenMcpHost.dll"]
+      "args": ["C:/Tools/gaiamesen-mcp/MesenMcpHost.dll"]
     }
   }
 }
@@ -134,9 +134,9 @@ The second form stores the entry in the project's `.mcp.json` so the whole team 
 **Codex CLI**: add to `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.mesen2-mcp]
+[mcp_servers.gaiamesen-mcp]
 command = "dotnet"
-args = ["/home/me/.local/share/mesen2-mcp/MesenMcpHost.dll"]
+args = ["/home/me/.local/share/gaiamesen-mcp/MesenMcpHost.dll"]
 ```
 
 **Any other stdio MCP client**: run `dotnet /path/to/MesenMcpHost.dll [flags]` as the server command, with no extra environment.
@@ -146,15 +146,15 @@ Optional settings for any of them: `"env": {"MESEN_MCP_DEBUG": "1"}` writes the 
 ```json
 {
   "mcpServers": {
-    "mesen2-mcp": {
+    "gaiamesen-mcp": {
       "command": "dotnet",
-      "args": ["C:/Tools/mesen2-mcp/MesenMcpHost.dll"],
+      "args": ["C:/Tools/gaiamesen-mcp/MesenMcpHost.dll"],
       "env": { "MESEN_MCP_DEBUG": "1" }
     },
-    "mesen2-mcp-rebuilt": {
+    "gaiamesen-mcp-rebuilt": {
       "command": "dotnet",
       "args": [
-        "C:/Tools/mesen2-mcp/MesenMcpHost.dll",
+        "C:/Tools/gaiamesen-mcp/MesenMcpHost.dll",
         "--mcp-rom=C:/Roms/my-game-rebuilt.smc"
       ]
     }
@@ -209,15 +209,15 @@ mkdir -p bin/<rid>/Release && cp InteropDLL/obj.<rid>/MesenCore.* bin/<rid>/Rele
 # 2. Managed host. Run the build once, then publish (the first pass only collects the
 #    Skia/HarfBuzz native libraries that go into the embedded Dependencies.zip):
 dotnet build   McpHost/McpHost.csproj -c Release -r <rid> --self-contained false -p:OptimizeUi=true -p:SolutionDir=$PWD
-dotnet publish McpHost/McpHost.csproj -c Release -r <rid> --self-contained false -p:OptimizeUi=true -p:SolutionDir=$PWD -o dist/mesen2-mcp
+dotnet publish McpHost/McpHost.csproj -c Release -r <rid> --self-contained false -p:OptimizeUi=true -p:SolutionDir=$PWD -o dist/gaiamesen-mcp
 
 # 3. Add the native core to the output and check it
-cp bin/<rid>/Release/MesenCore.* dist/mesen2-mcp/
-python tools/verify_release.py dist/mesen2-mcp <rid> --deps-zip bin/<rid>/Release/Dependencies.zip
-python tools/mcp_smoke_test.py dotnet dist/mesen2-mcp/MesenMcpHost.dll
+cp bin/<rid>/Release/MesenCore.* dist/gaiamesen-mcp/
+python tools/verify_release.py dist/gaiamesen-mcp <rid> --deps-zip bin/<rid>/Release/Dependencies.zip
+python tools/mcp_smoke_test.py dotnet dist/gaiamesen-mcp/MesenMcpHost.dll
 ```
 
-On Windows run steps 2 and 3 in PowerShell (the commands work as written; Git Bash would pass `$PWD` as a non-Windows path, so use `$(pwd -W)` there). `dist/mesen2-mcp` is the folder the release zip contains. Stop a running server before rebuilding: its DLLs are locked while a client has it open.
+On Windows run steps 2 and 3 in PowerShell (the commands work as written; Git Bash would pass `$PWD` as a non-Windows path, so use `$(pwd -W)` there). `dist/gaiamesen-mcp` is the folder the release zip contains. Stop a running server before rebuilding: its DLLs are locked while a client has it open.
 
 ## Releasing (maintainers)
 
@@ -367,7 +367,7 @@ Tools, a Lua API and a BizHawk `.bk2` bridge for making and replaying tool-assis
 
 **Determinism.** `tas_verify {runs, checkpointEvery, compare, record}` replays the movie from its start (`runs` times, default 2), hashes the machine state (WRAM, VRAM, CGRAM, OAM, SPC RAM, save RAM, CPU registers) every `checkpointEvery` frames (default 600), and reports the first divergent checkpoint. `record=true` stores the hashes in the movie (and in `Mesen.json` of an export); `compare=true` checks the replay against stored hashes, for example after an import. Run it before submitting: a movie that does not replay identically twice will not sync anywhere else.
 
-**Files.** `tas_export_bk2` / `tas_import_bk2` read and write BizHawk `.bk2` (the format TASVideos accepts for SNES). The ROM SHA-1 is checked on import (`rom_mismatch`). A Mesen export contains `Header.txt` (core `Mesen2-MCP`), `Input Log.txt` (BK2 SNES log key, `UDLRsSYBXAlr`), `Comments.txt`, `Subtitles.txt`, `SyncSettings.json` and a `Mesen.json` (sync settings, markers, checkpoints, lag flags, start type); a movie that starts from a savestate embeds `Mesen.StartState.mss`. Foreign BK2 files import best effort (`frameOffset` shifts the input to compensate for a different frame alignment) with warnings for another core, `Reset`/`Power` events (not replayed) and savestate starts. `tas_import_input` reads the older `record_input` files (`mesen-mcp-input/1`). `tas_export_msm`, `tas_import_msm` and `tas_play_msm` bridge Mesen's own `.msm` movie format (play through the core's movie player).
+**Files.** `tas_export_bk2` / `tas_import_bk2` read and write BizHawk `.bk2` (the format TASVideos accepts for SNES). The ROM SHA-1 is checked on import (`rom_mismatch`). A Mesen export contains `Header.txt` (core `GaiaMesen-MCP`), `Input Log.txt` (BK2 SNES log key, `UDLRsSYBXAlr`), `Comments.txt`, `Subtitles.txt`, `SyncSettings.json` and a `Mesen.json` (sync settings, markers, checkpoints, lag flags, start type); a movie that starts from a savestate embeds `Mesen.StartState.mss`. Foreign BK2 files import best effort (`frameOffset` shifts the input to compensate for a different frame alignment) with warnings for another core, `Reset`/`Power` events (not replayed) and savestate starts. `tas_import_input` reads the older `record_input` files (`mesen-mcp-input/1`). `tas_export_msm`, `tas_import_msm` and `tas_play_msm` bridge Mesen's own `.msm` movie format (play through the core's movie player).
 
 **TAS Player (UI).** *Tools > Movies > Play BizHawk TAS (.bk2)...* opens a small window for watching a BizHawk movie in the Mesen2 window (enabled with a SNES game running). Pick a `.bk2` with *Browse...*: the window shows the game, author, length, rerecords, whether the loaded ROM matches the movie's SHA-1 and the import warnings (another core, savestate start, Reset/Power events). *Frame offset* (with *Apply*) shifts the input to fine tune the sync, and the *Play anyway* check box (shown on a ROM mismatch) lets you start with a ROM that does not match. *Play from power-on* applies the sync settings, power cycles the console and feeds the movie to controller 1 and 2 from frame 0 (the core re-arms itself on every power cycle or reset through `TasSetAutoStart`, so the movie restarts at frame 0 whenever the game is reloaded). The window shows the frame, the lag frames and a progress bar; *Stop* (or reaching the end of the movie, or closing the window) gives the controllers back and restores your SNES controller and RAM power-on settings. It plays; editing, branches and searches stay in the MCP tools. The same movie loads in a session with `tas_import_bk2`.
 

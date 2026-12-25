@@ -1,4 +1,4 @@
--- Illusion of Gaia (US) scene bootstrap for Mesen2 MCP.
+-- Illusion of Gaia (US) scene bootstrap for the GaiaMesen MCP server.
 --
 -- Skips the title/intro by staging a scene warp through the same variables the game's own
 -- ExecuteWarp uses, then dismisses the scene-title banner so the player is controllable.

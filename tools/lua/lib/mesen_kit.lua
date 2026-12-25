@@ -1,4 +1,4 @@
--- description: Generic helpers for Mesen2 MCP scripts: memory access, per-frame state machines, input pulses, counters.
+-- description: Generic helpers for GaiaMesen MCP scripts: memory access, per-frame state machines, input pulses, counters.
 -- requires:
 --
 -- Usage (via run_script includes=["mesen_kit"]):

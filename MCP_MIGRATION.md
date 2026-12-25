@@ -17,6 +17,7 @@ The server was ported from mesen2-mcp 0.6.0 without changing tool names, paramet
 - Each host runs in its own instance folder (below); the default results folder moved from `%LOCALAPPDATA%/Mesen2Mcp/results` to `<instance>/results`, and named-slot state files moved from `<results>/slots` to `<instance>/slots`.
 - `get_capabilities` gains an `instance` object (`dir`, `automatic`, `userHomeFolder`, `processId`); `homeFolder` now reports the instance folder.
 - `Mesen --mcp-server` works again (reflection-based JSON is enabled for that process) and reports the same `serverInfo.version` as MesenMcpHost (embedded from `mcp-version.txt`).
+- The server identifies itself as `gaiamesen-mcp`: `serverInfo.name` (was `mesen2-csharp-mcp`) and `get_capabilities` `serverName` (was `mesen2-mcp`). `.bk2` exports write the core as `GaiaMesen-MCP` (was `Mesen2-MCP`); imports accept both without a foreign-core warning. The name a client gives the server in its own config is unaffected.
 
 ## TAS tooling (0.7.0)
 

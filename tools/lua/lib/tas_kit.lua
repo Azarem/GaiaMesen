@@ -1,4 +1,4 @@
--- description: TAS helpers for Mesen2 MCP scripts: exact per-poll input sequences, lag tracking, value series and RNG helpers.
+-- description: TAS helpers for GaiaMesen MCP scripts: exact per-poll input sequences, lag tracking, value series and RNG helpers.
 -- requires: mesen_kit
 --
 -- Usage (via run_script includes=["tas_kit"]):

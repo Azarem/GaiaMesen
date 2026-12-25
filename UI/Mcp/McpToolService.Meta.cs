@@ -193,7 +193,7 @@ namespace Mesen.Mcp
 			JsonObject node = (JsonObject)JsonNode.Parse(ToolGetCapabilities(args).Content[0]!["text"]!.GetValue<string>())!;
 
 			node["mesenVersion"] = EmuApi.GetMesenVersion().ToString();
-			node["serverName"] = "mesen2-mcp";
+			node["serverName"] = "gaiamesen-mcp";
 			JsonArray toolRows = new JsonArray();
 			foreach(string name in _tools.Keys.OrderBy(k => k, StringComparer.Ordinal)) {
 				toolRows.Add((JsonNode)new JsonObject() { ["name"] = name, ["status"] = "available" });

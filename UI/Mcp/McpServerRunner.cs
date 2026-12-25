@@ -294,7 +294,7 @@ namespace Mesen.Mcp
 							["tools"] = new JsonObject()
 						},
 						["serverInfo"] = new JsonObject() {
-							["name"] = "mesen2-csharp-mcp",
+							["name"] = "gaiamesen-mcp",
 							["version"] = McpToolService.ServerVersion
 						}
 					});

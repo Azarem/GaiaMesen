@@ -94,7 +94,7 @@ namespace Mesen.Mcp
 			McpBk2.Write(s.Movie, path, includeLag, stateFile);
 
 			List<string> notes = new List<string>(s.Movie.Warnings);
-			notes.Add("Core is written as Mesen2-MCP: BizHawk does not know this core and will not load the movie as is; for TASVideos the input must be re-synced and re-submitted from BizHawk or lsnes.");
+			notes.Add("Core is written as GaiaMesen-MCP: BizHawk does not know this core and will not load the movie as is; for TASVideos the input must be re-synced and re-submitted from BizHawk or lsnes.");
 			if(s.Movie.Checkpoints.Count == 0) {
 				notes.Add("No checkpoints are stored; run tas_verify with record=true to embed state hashes.");
 			}
