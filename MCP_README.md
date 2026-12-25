@@ -4,7 +4,7 @@
 > Tool names, parameters and result shapes are unchanged. What differs from mesen2-mcp: the host targets
 > **.NET 10** (like MesenCE), and every host runs in its own **instance folder** so several agents can run
 > servers on the same machine side by side (see [Running several hosts](#running-several-hosts-per-agent-isolation)).
-> Releases: `GaiaMesen-MCP-<version>-<rid>.zip` on the [GaiaMesen releases page](https://github.com/Azarem/GaiaMesen/releases) (each zip holds a `gaiamesen-mcp` folder). The examples below still use `mesen2-mcp` as the server and folder name; any name works.
+> Releases: `GaiaMesen-MCP-<version>-<rid>.zip` on the [GaiaMesen releases page](https://github.com/GaiaLabsDev/GaiaMesen/releases) (each zip holds a `gaiamesen-mcp` folder). The examples below still use `mesen2-mcp` as the server and folder name; any name works.
 
 A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets an AI client drive the [Mesen2](https://github.com/SourMesen/Mesen2) emulator and its debugger. It runs headless, talks JSON-RPC over stdio, and exposes 80 tools: load ROMs, step the CPU, read and write memory, set breakpoints, trace execution, take screenshots, record and replay input, and run Lua scripts, all with frame-exact, scriptable control.
 
@@ -27,7 +27,7 @@ The server works with the systems Mesen2 emulates. The PPU, DMA, OAM and tilemap
 ## Quick start
 
 1. Install the [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). On Linux and macOS also install SDL2.
-2. Download the zip for your platform from the [latest release](https://github.com/Azarem/GaiaMesen/releases/latest) (`GaiaMesen-MCP-<version>-<rid>.zip`) and extract it to a permanent folder.
+2. Download the zip for your platform from the [latest release](https://github.com/GaiaLabsDev/GaiaMesen/releases/latest) (`GaiaMesen-MCP-<version>-<rid>.zip`) and extract it to a permanent folder.
 3. Add the server to your MCP client (Cursor shown; other clients are covered [below](#4-register-the-server-with-your-mcp-client)):
 
 ```json
@@ -57,7 +57,7 @@ No ROMs are included. Use only ROMs you are entitled to use.
 
 ### 2. Download
 
-1. Open the [latest release](https://github.com/Azarem/GaiaMesen/releases/latest) (all versions: [Releases](https://github.com/Azarem/GaiaMesen/releases)).
+1. Open the [latest release](https://github.com/GaiaLabsDev/GaiaMesen/releases/latest) (all versions: [Releases](https://github.com/GaiaLabsDev/GaiaMesen/releases)).
 2. Download the MCP zip for your platform, for example `GaiaMesen-MCP-<version>-win-x64.zip`, `...-linux-x64.zip`, `...-osx-arm64.zip`.
 3. Extract it to a **permanent** folder (your MCP client will point at it), not to Downloads or a temp folder:
 
@@ -197,8 +197,8 @@ Only .NET builds are supported: there are no NativeAOT or single-file builds. Th
 Pick the runtime identifier for your machine: `win-x64`, `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm64` (`<rid>` below).
 
 ```
-git clone https://github.com/Azarem/mesen2-mcp.git
-cd mesen2-mcp
+git clone https://github.com/GaiaLabsDev/GaiaMesen.git
+cd GaiaMesen
 
 # 1. Native core. Windows (Developer PowerShell or Command Prompt):
 msbuild Mesen.sln -m -p:Configuration=Release -p:Platform=x64 -t:InteropDLL
