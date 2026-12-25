@@ -1,12 +1,12 @@
 name: clang-format Check
 
+# Runs on master pushes; other branches and pull requests run it through validate.yml.
 on:
   push:
     branches:
       - 'master'
-  pull_request:
-    branches:
-      - '*'
+  workflow_dispatch:
+  workflow_call:
 
 jobs:
   formatting-check:

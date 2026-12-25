@@ -1,0 +1,30 @@
+name: Validate
+
+# Quick checks for every branch except master, and for pull requests: formatting, plus the C++ core, the managed UI
+# and the headless MCP server built and tested on linux-x64 (smoke test and the ROM-free pytest suite).
+# The full build of every platform (build.yml, mcp.yml, tests.yml) runs only when master changes, and releases
+# (release.yml) only from master commits.
+on:
+  push:
+    branches-ignore: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clang-format:
+    uses: ./.github/workflows/clang-format-check.yml
+
+  dotnet-format:
+    uses: ./.github/workflows/dotnet-format-check.yml
+
+  mcp:
+    uses: ./.github/workflows/mcp.yml
+    with:
+      quick: true

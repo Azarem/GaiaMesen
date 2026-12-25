@@ -186,7 +186,7 @@ Stop the server in your client (or quit the client) so the DLLs are not locked, 
 
 ## Building from source
 
-Only .NET builds are supported: there are no NativeAOT or single-file builds. The server needs the C++ emulation core (`MesenCore`) compiled first, then the managed host is built on top of it. This is exactly what `.github/workflows/build.yml` does for every release.
+Only .NET builds are supported: there are no NativeAOT or single-file builds. The server needs the C++ emulation core (`MesenCore`) compiled first, then the managed host is built on top of it. This is exactly what `.github/workflows/mcp.yml` does for every release.
 
 **Prerequisites:** the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0), Python 3 (for the tests), and a C++ toolchain:
 
@@ -228,17 +228,19 @@ GaiaMesen ships one release per version tag: the desktop emulator and the headle
 **Cut a release.**
 
 ```text
-(edit mcp-version.txt if the version changes, commit, push)
+(edit mcp-version.txt if the version changes, commit, merge into master, push)
 git tag v0.7.0
 git push origin v0.7.0
 ```
 
-A tag with a suffix (`v0.7.0-rc1`) makes a prerelease. **Actions > Release > Run workflow** with a tag builds the same thing into a draft release (on the commit it runs on; publishing the draft creates the tag).
+A tag with a suffix (`v0.7.0-rc1`) makes a prerelease. **Actions > Release > Run workflow** with a tag builds the same thing into a draft release (on the commit it runs on; publishing the draft creates the tag). Releases are made from master only: a tag or manual run on a commit that is not on master fails in the first job.
+
+**What CI runs.** Pushes to master run the full build: `build.yml` (desktop, every platform but Intel macOS), `mcp.yml` (MCP server, same platforms, with the smoke test and the ROM-free pytest suite), `tests.yml` (the MesenTests suite on Windows) and both format checks. Pushes to any other branch (such as `dev`) and pull requests run only `validate.yml`: the clang-format and dotnet format checks, and `mcp.yml` in quick mode, which builds the C++ core, the UI and the MCP server on linux-x64 and runs the smoke test and the ROM-free pytest suite, without uploading anything. Every workflow can also be started by hand from the Actions tab.
 
 **What runs.** `.github/workflows/release.yml`, on a `v*` tag push or a manual run:
 
-1. `version`: checks the tag against `mcp-version.txt` (fails early on a mismatch).
-2. `desktop` and `mcp`: call `build.yml` and `mcp.yml` (`workflow_call`), so a release builds exactly what CI builds, Intel macOS included (branch pushes skip Intel macOS; tag pushes and manual runs build it). The MCP job also runs the smoke test and the ROM-free pytest suite. Branch pushes still run those two workflows on their own; tag pushes run them only through the release.
+1. `version`: checks that the commit is on master and that the tag matches `mcp-version.txt` (fails early otherwise).
+2. `desktop` and `mcp`: call `build.yml` and `mcp.yml` (`workflow_call`), so a release builds exactly what CI builds, Intel macOS included (branch pushes skip Intel macOS; tag pushes and manual runs build it). The MCP job also runs the smoke test and the ROM-free pytest suite. Master pushes still run those two workflows on their own; tag pushes run them only through the release.
 3. `release` (the only job with `contents: write`): downloads every artifact, names the assets with `tools/release_assets.py`, writes `SHA256SUMS.txt` and runs `gh release create` with generated notes.
 
 **Assets.**

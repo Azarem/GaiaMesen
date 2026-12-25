@@ -39,6 +39,16 @@ jobs:
       prerelease: ${{ steps.v.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the commit is on master
+        run: |
+          git fetch --no-tags origin master
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::error::releases are made from master only: $GITHUB_SHA is not on master (merge it into master first)"
+            exit 1
+          fi
 
       - id: v
         env:

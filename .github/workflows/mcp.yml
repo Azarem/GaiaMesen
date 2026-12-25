@@ -6,19 +6,25 @@ name: Build MCP server
 # The only native code is the C++ emulation core (MesenCore). It is compiled here and copied next to
 # the managed host, so the output needs nothing but the .NET 10 runtime (plus SDL2 on Linux and macOS).
 
+# Pushes to master build all platforms. Other branches and pull requests call it from validate.yml with quick: true
+# (linux-x64 only, nothing uploaded). Tag pushes are built by release.yml, which calls it too.
 on:
   push:
-    branches: ["**"]   # tag pushes are built by release.yml, which calls this workflow
-  pull_request:
+    branches: [master]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      quick:
+        description: "Build and test linux-x64 only, and upload nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: mcp-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: mcp-${{ inputs.quick && 'quick' || 'full' }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' && !startsWith(github.ref, 'refs/tags/') }}
 
 env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
@@ -36,7 +42,12 @@ jobs:
       - id: matrix
         env:
           WITH_INTEL: ${{ (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')) }}
+          QUICK: ${{ inputs.quick == true }}
         run: |
+          if [ "$QUICK" = "true" ]; then
+            echo 'matrix={"include":[{"rid":"linux-x64","os":"ubuntu-22.04","lib":"MesenCore.so"}]}' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           entries='{"rid":"win-x64","os":"windows-2025-vs2026","lib":"MesenCore.dll"},
             {"rid":"linux-x64","os":"ubuntu-22.04","lib":"MesenCore.so"},
             {"rid":"linux-arm64","os":"ubuntu-22.04-arm","lib":"MesenCore.so"},
@@ -144,11 +155,13 @@ jobs:
           python -m pytest -m "not iog" "--mcp-host=$GITHUB_WORKSPACE/dist/gaiamesen-mcp/MesenMcpHost.dll"
 
       - name: Package
+        if: ${{ !inputs.quick }}
         run: |
           cd dist
           python -m zipfile -c ../gaiamesen-mcp-${{ matrix.rid }}.zip gaiamesen-mcp
 
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.quick }}
         with:
           name: gaiamesen-mcp-${{ matrix.rid }}
           path: gaiamesen-mcp-${{ matrix.rid }}.zip
