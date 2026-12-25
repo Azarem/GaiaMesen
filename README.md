@@ -48,6 +48,12 @@ The MCP server can build TAS movies on the fly (`tas_*` tools: record, edit, bra
 
 Each version tag publishes one GitHub release with the desktop emulator (Windows, Linux AppImage/binary, macOS) and the headless MCP server (`GaiaMesen-MCP-<version>-<rid>.zip`) built from the same commit. The version is `mcp-version.txt`; to release, bump it if needed, commit, then `git tag v<version> && git push origin v<version>` (a suffix such as `v0.7.0-rc1` makes a prerelease). Details: "Releasing" in [MCP_README.md](MCP_README.md). The macOS builds are not signed.
 
+## GaiaMesen: community and support
+
+Questions, ideas or bug reports? Join the [GaiaLabs Discord](https://discord.com/invite/TbeN7YA2F7).
+
+GaiaLabs is free. If you would like to help it along: [GitHub Sponsors](https://github.com/sponsors/GaiaLabsDev), [Patreon](https://www.patreon.com/GaiaLabs) or [Ko-fi](https://ko-fi.com/gaialabs).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md)
